@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Pingo: Fúria de Bolso</title>
+<meta name="claude:search" content="Jogo de plataforma 3D original com um pinscher chamado Pingo, que pula caixas, late nos vilões e pega a Coleira de Ouro para virar Fúria Dourada. Tem aventura com fases e chefões, modo de 2 jogadores no mesmo aparelho ou online e ranking de pontuação. Funciona no computador e no celular, com controles de toque, teclado e controle. Estilo cartoon colorido, parecido com jogos de plataforma de corrida em 3D.">
+<meta property="og:title" content="Pingo: Fúria de Bolso">
+<meta property="og:description" content="Jogo de plataforma 3D com um pinscher bravo. Joga no celular e no PC, sozinho ou a dois.">
+<meta property="og:image" content="https://mulliroalves.github.io/pingo/og.png">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#1b1320">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: brincalhão, corajoso e fofo, como um pinscher de bolso
+   IDEA: caixa de brinquedo / jogo de plataforma de sábado de manhã
+   PICTURE: o próprio pinscher 3D tremendo no centro, em cena
+   COLOUR and TYPE: preto-e-fogo do pinscher, ouro da coleira, creme; Lilita One + Nunito
+   LAYOUT: jogo em tela cheia; menus em cartões grossos com contorno de desenho */
+:root{--ink:#1b1320;--cream:#fff4e0;--gold:#ffc83d;--goldd:#d99a00;--red:#e63946;--tan:#d07a3a;--sky:#6ec3ff;--teal:#22b8c8;--grass:#7cc84c;color-scheme:dark}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--ink);overflow:hidden}
+body{font:16px/1.45 Nunito,system-ui,sans-serif;color:var(--cream);user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));z-index:20}
+.screen.on{display:flex}
+.dim{background:rgba(27,19,32,.58)}
+.card{background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:24px;box-shadow:0 7px 0 var(--ink);width:min(94vw,600px);max-height:100%;overflow:auto;padding:22px 22px 24px;touch-action:pan-y}
+.card h2{font:32px/1.05 "Lilita One",sans-serif;margin:0 0 14px;letter-spacing:.3px;text-wrap:balance}
+.card p{margin:0 0 12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.head h2{margin:0;flex:1}
+.btn{font:20px/1 "Lilita One",sans-serif;letter-spacing:.3px;color:var(--ink);background:var(--gold);border:3px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 var(--ink);padding:13px 20px;min-height:48px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .06s,box-shadow .06s;touch-action:manipulation}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+.btn:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.btn.alt{background:var(--cream)}
+.btn.red{background:var(--red);color:#fff}
+.btn.teal{background:var(--teal);color:#fff}
+.btn.sm{font-size:16px;padding:9px 13px;min-height:44px;border-radius:13px;box-shadow:0 4px 0 var(--ink)}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.btn.wide{width:100%}
+.ico{width:22px;height:22px;flex:none}
+.back{width:48px;padding:0}
+label.lbl{display:block;font-weight:900;margin:10px 0 6px}
+input.txt{font:800 18px Nunito,sans-serif;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:14px;padding:11px 14px;width:100%;min-height:48px;user-select:text;-webkit-user-select:text}
+input.txt:focus{outline:3px solid var(--sky);outline-offset:2px}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.opt{border:3px solid var(--ink);border-radius:16px;background:#fff;padding:10px 12px;cursor:pointer;font-weight:800;color:var(--ink);text-align:left;min-height:56px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 0 rgba(27,19,32,.25)}
+.opt.sel{background:var(--gold);box-shadow:0 4px 0 var(--ink)}
+.opt small{display:block;font-weight:600;opacity:.75;font-size:13px}
+.sw{width:30px;height:30px;border-radius:50%;border:3px solid var(--ink);flex:none;position:relative;overflow:hidden}
+.sw::after{content:"";position:absolute;left:0;right:0;bottom:0;height:42%;background:var(--t)}
+.note{font-size:14px;opacity:.8}
+.pill{display:inline-flex;align-items:center;gap:6px;font-weight:900;font-size:13px;padding:5px 10px;border-radius:999px;border:2px solid var(--ink);background:#fff}
+.pill.on{background:#b9f6a8}.pill.off{background:#ffe0a3}
+
+/* título */
+#s-title{justify-content:flex-start;align-items:stretch;background:linear-gradient(90deg,rgba(27,19,32,.72) 0%,rgba(27,19,32,.25) 48%,rgba(27,19,32,0) 70%)}
+.tbox{display:flex;flex-direction:column;justify-content:center;gap:18px;width:min(460px,100%);padding:10px 4px}
+.logo{font:clamp(70px,13vw,132px)/.86 "Lilita One",sans-serif;color:var(--gold);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;text-shadow:0 8px 0 var(--ink);margin:0;letter-spacing:1px}
+.ribbon{align-self:flex-start;font:clamp(22px,3.6vw,32px)/1 "Lilita One",sans-serif;background:var(--red);color:#fff;border:3px solid var(--ink);padding:8px 16px 10px;border-radius:12px;transform:rotate(-3deg);box-shadow:0 5px 0 var(--ink);margin-top:-6px}
+.menu{display:grid;gap:12px;max-width:340px}
+.menu .btn{justify-content:flex-start;font-size:22px}
+.mini{display:flex;gap:10px;flex-wrap:wrap}
+.hello{font-weight:900;font-size:15px;color:var(--cream);opacity:.9}
+@media (max-width:700px) and (orientation:portrait){
+  #s-title{background:linear-gradient(180deg,rgba(27,19,32,.55) 0%,rgba(27,19,32,0) 30%,rgba(27,19,32,0) 45%,rgba(27,19,32,.8) 78%);justify-content:center}
+  .tbox{justify-content:space-between;align-items:center;text-align:center;width:100%}
+  .ribbon{align-self:center}
+  .menu{width:100%;max-width:420px;grid-template-columns:1fr 1fr}
+  .menu .btn{justify-content:center;font-size:18px;padding:12px 10px}
+  .menu .btn.big{grid-column:1/-1;font-size:22px}
+}
+
+/* mapa */
+.worlds{display:grid;gap:14px}
+.world{border:3px solid var(--ink);border-radius:20px;overflow:hidden;background:#fff}
+.wband{padding:12px 14px;color:#fff;font:22px/1 "Lilita One",sans-serif;display:flex;justify-content:space-between;align-items:center;-webkit-text-stroke:1px rgba(27,19,32,.4)}
+.w1 .wband{background:linear-gradient(120deg,#f08a3c,#ffc36b)}
+.w2 .wband{background:linear-gradient(120deg,#4fae3a,#6ec3ff)}
+.w3 .wband{background:linear-gradient(120deg,#3a2a6a,#8a4fd0)}
+.stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px}
+.stage{border:3px solid var(--ink);border-radius:14px;background:var(--cream);padding:9px 8px;cursor:pointer;text-align:left;color:var(--ink);min-height:84px;display:flex;flex-direction:column;justify-content:space-between;gap:4px;box-shadow:0 4px 0 var(--ink)}
+.stage b{font:15px/1.1 "Lilita One",sans-serif}
+.stage small{font-weight:800;font-size:12px;opacity:.7}
+.stage.boss{background:#ffe1e3}
+.stage.lock{opacity:.5;cursor:not-allowed;box-shadow:none}
+.paws{display:flex;gap:2px}
+.paws svg{width:18px;height:18px}
+
+/* ranking */
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs .btn{flex:1}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:7px 6px;border-bottom:2px solid rgba(27,19,32,.12);text-align:left;white-space:nowrap}
+th{font-size:12px;text-transform:none;opacity:.7;font-weight:900}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.lead{background:#fff3c4}
+.scroll{overflow-x:auto}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;background:var(--ink);color:var(--cream);border-radius:18px;padding:14px;margin-bottom:12px}
+.vs .nm{font:20px/1.1 "Lilita One",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vs .sc{font:44px/1 "Lilita One",sans-serif;color:var(--gold);text-align:center}
+.vs .r{text-align:right}
+.empty{padding:18px;border:3px dashed rgba(27,19,32,.3);border-radius:16px;text-align:center;font-weight:800;opacity:.8}
+
+/* jogo: HUD, toque, avisos */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5;display:none}
+.hv{position:absolute;overflow:hidden}
+.hrow{position:absolute;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.hb{display:inline-flex;align-items:center;gap:6px;background:rgba(27,19,32,.72);border:2px solid rgba(255,244,224,.25);border-radius:999px;padding:4px 11px 4px 7px;font:20px/1 "Lilita One",sans-serif;color:var(--cream);white-space:nowrap}
+.hb svg{width:24px;height:24px}
+.hb.sc{padding-left:11px}
+.hb.nm{font-size:16px}
+.hb.p0{border-color:#ff8a92}.hb.p1{border-color:#5fe6f0}
+.hcol{display:inline-flex;gap:3px}
+.hcol i{width:18px;height:18px;border-radius:50%;border:3px solid rgba(255,244,224,.35);display:block}
+.hcol i.on{border-color:var(--gold);box-shadow:0 0 8px var(--gold)}
+.hcol.fury i{border-color:#fff;background:var(--gold);box-shadow:0 0 12px var(--gold)}
+.sp{flex:1}
+.hb.tm{font-size:17px}
+#boss{position:fixed;left:50%;transform:translateX(-50%);top:max(56px,calc(env(safe-area-inset-top) + 50px));width:min(420px,70vw);display:none;z-index:6;pointer-events:none;text-align:center;font:18px/1 "Lilita One",sans-serif;color:#fff;-webkit-text-stroke:1px var(--ink)}
+#boss .bar{height:16px;border:3px solid var(--ink);border-radius:10px;background:#3a2a40;margin-top:5px;overflow:hidden}
+#boss .bar i{display:block;height:100%;background:linear-gradient(90deg,#ff5d6c,#ffb36b);transition:width .3s}
+#pauseBtn{position:fixed;top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:7;display:none;width:48px;height:48px;padding:0;border-radius:14px}
+#touch{position:fixed;inset:0;z-index:4;pointer-events:none}
+.tpad{position:absolute}
+.tzone{position:absolute;left:0;bottom:0;width:56%;height:72%;pointer-events:auto;touch-action:none}
+.thint{position:absolute;left:18px;bottom:max(22px,env(safe-area-inset-bottom));font-weight:900;font-size:13px;color:rgba(255,244,224,.75);transition:opacity .4s;background:rgba(27,19,32,.45);padding:4px 10px;border-radius:999px}
+.tbase{position:absolute;width:118px;height:118px;margin:-59px 0 0 -59px;border-radius:50%;border:3px solid rgba(255,244,224,.55);background:rgba(27,19,32,.28);opacity:0;transition:opacity .12s}
+.tbase.on{opacity:1}
+.tknob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,244,224,.85);border:3px solid var(--ink)}
+.tbtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:3px solid var(--ink);display:flex;align-items:center;justify-content:center;font:16px/1 "Lilita One",sans-serif;color:var(--ink);box-shadow:0 5px 0 var(--ink);opacity:.88}
+.tbtn.down{transform:translateY(3px);box-shadow:0 2px 0 var(--ink);opacity:1}
+.tjump{width:92px;height:92px;right:max(18px,env(safe-area-inset-right));bottom:max(26px,env(safe-area-inset-bottom));background:var(--gold)}
+.tbark{width:74px;height:74px;right:calc(max(18px,env(safe-area-inset-right)) + 104px);bottom:max(18px,env(safe-area-inset-bottom));background:var(--red);color:#fff}
+.tbark.pee{background:#ffe14d;color:var(--ink);animation:ctx .55s ease-in-out infinite alternate}
+.tbark.dig{background:#a0673a;color:#fff;animation:ctx .55s ease-in-out infinite alternate}
+@keyframes ctx{from{transform:scale(1)}to{transform:scale(1.1)}}
+.opt.lock{opacity:.5;cursor:not-allowed;box-shadow:none}
+.tjump.small{width:76px;height:76px;right:12px;bottom:18px;font-size:14px}
+.tbark.small{width:62px;height:62px;right:96px;bottom:12px;font-size:13px}
+#tip{position:fixed;left:50%;bottom:max(130px,calc(env(safe-area-inset-bottom) + 120px));transform:translate(-50%,20px);max-width:min(560px,88vw);background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 var(--ink);padding:10px 16px;font-weight:900;text-align:center;opacity:0;transition:opacity .25s,transform .25s;z-index:8;pointer-events:none}
+#tip.on{opacity:1;transform:translate(-50%,0)}
+#toast{position:fixed;left:50%;top:max(70px,calc(env(safe-area-inset-top) + 64px));transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+#toast div{background:var(--ink);color:var(--cream);border:2px solid var(--gold);border-radius:12px;padding:8px 14px;font-weight:900;font-size:14px;max-width:88vw;text-align:center}
+#count{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:9;pointer-events:none;font:clamp(90px,22vw,200px)/1 "Lilita One",sans-serif;color:var(--gold);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;text-shadow:0 10px 0 var(--ink)}
+#split{position:fixed;z-index:4;background:var(--ink);display:none;pointer-events:none}
+
+/* resultado */
+.res-stars{display:flex;justify-content:center;gap:10px;margin:4px 0 12px}
+.res-stars svg{width:58px;height:58px}
+.res-stars svg.on{animation:pop .45s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes pop{from{transform:scale(0) rotate(-30deg)}to{transform:scale(1) rotate(0)}}
+.badge{display:inline-block;background:var(--red);color:#fff;font:16px/1 "Lilita One",sans-serif;padding:7px 12px;border-radius:10px;border:2px solid var(--ink);transform:rotate(-2deg)}
+.stats{display:grid;grid-template-columns:1fr auto;gap:4px 14px;font-weight:800;margin:6px 0 14px}
+.stats span:nth-child(even){text-align:right;font-variant-numeric:tabular-nums}
+.duo-res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 14px}
+.duo-res>div{border:3px solid var(--ink);border-radius:16px;padding:10px 12px;background:#fff}
+.duo-res .win{background:#fff3c4}
+.duo-res b{font:20px/1.1 "Lilita One",sans-serif;display:block;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.code{font:54px/1 "Lilita One",sans-serif;letter-spacing:8px;text-align:center;background:var(--ink);color:var(--gold);border-radius:16px;padding:14px 10px 12px;margin:6px 0 12px}
+.plist{display:grid;gap:8px;margin:8px 0 14px}
+.plist div{display:flex;align-items:center;gap:10px;border:3px solid var(--ink);border-radius:14px;padding:8px 12px;background:#fff;font-weight:900}
+.loading{font:28px "Lilita One",sans-serif;color:var(--gold)}
+kbd{font:800 13px Nunito,sans-serif;border:2px solid var(--ink);border-bottom-width:4px;border-radius:7px;padding:1px 6px;background:#fff;white-space:nowrap}
+.help h3{font:20px/1.1 "Lilita One",sans-serif;margin:16px 0 8px}
+.legend{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center}
+.legend i{width:34px;height:34px;border:3px solid var(--ink);border-radius:8px;display:block}
+@media (max-width:520px){.card{padding:16px 14px 18px;border-radius:20px}.card h2{font-size:27px}.stages{grid-template-columns:1fr}.stage{min-height:0;flex-direction:row;align-items:center}.btn{font-size:18px}}
+</style>
+</head>
+<body>
+<canvas id="gl" tabindex="0" aria-label="Jogo Pingo: Fúria de Bolso"></canvas>
+<div id="split"></div>
+<div id="hud"></div>
+<div id="boss"><span id="bossName"></span><div class="bar"><i id="bossHp"></i></div></div>
+<button class="btn alt" id="pauseBtn" aria-label="Pausar"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="#1b1320"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="#1b1320"/></svg></button>
+<div id="touch"></div>
+<div id="tip"></div>
+<div id="count"></div>
+<div id="toast"></div>
+
+<section class="screen on" id="s-load"><div class="loading">Acordando o Pingo...</div></section>
+
+<section class="screen" id="s-title">
+  <div class="tbox">
+    <div>
+      <h1 class="logo">PINGO</h1>
+      <div class="ribbon">Fúria de Bolso</div>
+    </div>
+    <div class="hello" id="hello"></div>
+    <div class="menu">
+      <button class="btn big" data-go="map"><svg class="ico" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="#1b1320"/></svg>Aventura</button>
+      <button class="btn teal" data-go="duo">2 Jogadores</button>
+      <button class="btn alt" data-go="rank">Ranking</button>
+      <button class="btn alt" data-go="profile">Meu pinscher</button>
+      <button class="btn alt" data-go="help">Como jogar</button>
+    </div>
+    <div class="mini">
+      <button class="btn alt sm" id="bMusic">Música: sim</button>
+      <button class="btn alt sm" id="bSfx">Sons: sim</button>
+      <button class="btn alt sm" id="bFull">Tela cheia</button>
+    </div>
+  </div>
+</section>
+
+<section class="screen dim" id="s-profile">
+  <div class="card">
+    <div class="head"><button class="btn alt back" data-back aria-label="Voltar">&larr;</button><h2 id="profTitle">Meu pinscher</h2></div>
+    <label class="lbl" for="nick">Seu nome no ranking</label>
+    <input class="txt" id="nick" maxlength="14" autocomplete="off" placeholder="Ex.: Pingo">
+    <label class="lbl">Pelagem</label>
+    <div class="seg" id="coats"></div>
+    <label class="lbl">Acessório</label>
+    <div class="seg" id="accs"></div>
+    <p class="note" style="margin-top:12px">O mesmo nome junta seus recordes em qualquer aparelho.</p>
+    <button class="btn wide" id="profSave" style="margin-top:6px">Salvar</button>
+  </div>
+</section>
+
+<section class="screen dim" id="s-map">
+  <div class="card">
+    <div class="head"><button class="btn alt back" data-back aria-label="Voltar">&larr;</button><h2>Escolha a fase</h2></div>
+    <p class="note" id="mapWho"></p>
+    <div class="worlds" id="worlds"></div>
+  </div>
+</section>
+
+<section class="screen dim" id="s-duo">
+  <div class="card">
+    <div class="head"><button class="btn alt back" data-back aria-label="Voltar">&larr;</button><h2>2 Jogadores</h2></div>
+    <label class="lbl">Onde vocês vão jogar?</label>
+    <div class="seg" id="duoWhere">
+      <button class="opt sel" data-v="local"><span>Mesmo aparelho<small>Tela dividida</small></span></button>
+      <button class="opt" data-v="online"><span>Online<small>Cada um no seu celular</small></span></button>
+    </div>
+    <label class="lbl">Modo</label>
+    <div class="seg" id="duoMode">
+      <button class="opt sel" data-v="race"><span>Corrida<small>Quem chegar primeiro na casinha</small></span></button>
+      <button class="opt" data-v="hunt"><span>Caça aos Ossos<small>90 segundos, quem pegar mais</small></span></button>
+    </div>
+    <label class="lbl" id="duoLvlLbl">Fase</label>
+    <div class="seg" id="duoLvl"></div>
+    <div id="duoP2">
+      <label class="lbl" for="nick2">Nome do jogador 2</label>
+      <input class="txt" id="nick2" maxlength="14" autocomplete="off" placeholder="Ex.: Pipoca">
+      <label class="lbl">Pelagem do jogador 2</label>
+      <div class="seg" id="coats2"></div>
+      <label class="lbl">Acessório do jogador 2</label>
+      <div class="seg" id="accs2"></div>
+      <p class="note" style="margin-top:10px" id="duoCtl"></p>
+    </div>
+    <button class="btn wide" id="duoGo" style="margin-top:12px">Começar</button>
+  </div>
+</section>
+
+<section class="screen dim" id="s-online">
+  <div class="card">
+    <div class="head"><button class="btn alt back" id="onBack" aria-label="Voltar">&larr;</button><h2>Sala online</h2></div>
+    <div id="onStart">
+      <p>Um cria a sala e passa o código. O outro entra com ele, cada um no seu aparelho.</p>
+      <button class="btn wide" id="onCreate">Criar sala</button>
+      <label class="lbl" for="onCode" style="margin-top:16px">Tem um código?</label>
+      <div class="row"><input class="txt" id="onCode" maxlength="4" autocomplete="off" placeholder="Ex.: AU42" style="flex:1;text-transform:uppercase;letter-spacing:4px"><button class="btn teal" id="onJoin">Entrar</button></div>
+      <p class="note" id="onWarn" style="margin-top:12px"></p>
+    </div>
+    <div id="onLobby" style="display:none">
+      <p style="margin:0">Código da sala:</p>
+      <div class="code" id="onCodeShow">----</div>
+      <div class="plist" id="onPlayers"></div>
+      <p class="note" id="onInfo"></p>
+      <button class="btn wide" id="onGo" disabled>Começar partida</button>
+    </div>
+  </div>
+</section>
+
+<section class="screen dim" id="s-rank">
+  <div class="card">
+    <div class="head"><button class="btn alt back" data-back aria-label="Voltar">&larr;</button><h2>Ranking</h2></div>
+    <div class="tabs"><button class="btn sm" id="tabA">Aventura</button><button class="btn sm alt" id="tabB">2 Jogadores</button></div>
+    <p class="note" id="rankStatus"></p>
+    <div id="rankBody"></div>
+  </div>
+</section>
+
+<section class="screen dim" id="s-help">
+  <div class="card help">
+    <div class="head"><button class="btn alt back" data-back aria-label="Voltar">&larr;</button><h2>Como jogar</h2></div>
+    <p>O Barão Bigodão roubou os ossos da cidade e espalhou capangas pela casa, pelo quintal e pelos telhados. Pingo é pequeno, mas é feito de pura fúria: chegue na casinha no fim de cada fase.</p>
+    <h3>Controles</h3>
+    <div class="scroll"><table>
+      <tr><th></th><th>Teclado</th><th>Celular</th><th>Controle</th></tr>
+      <tr><td>Andar</td><td><kbd>WASD</kbd> ou setas</td><td>arraste à esquerda</td><td>analógico</td></tr>
+      <tr><td>Pular</td><td><kbd>Espaço</kbd></td><td>PULAR</td><td>A</td></tr>
+      <tr><td>Latir</td><td><kbd>F</kbd> ou <kbd>X</kbd></td><td>LATIR</td><td>X ou B</td></tr>
+      <tr><td>Patada</td><td>latir no ar</td><td>LATIR no ar</td><td>X no ar</td></tr>
+      <tr><td>Pausa</td><td><kbd>Esc</kbd></td><td>botão ||</td><td>Start</td></tr>
+    </table></div>
+    <p class="note" style="margin-top:8px">No mesmo teclado: jogador 1 usa <kbd>WASD</kbd> + <kbd>Espaço</kbd> pula + <kbd>F</kbd> late; jogador 2 usa setas + <kbd>L</kbd> pula + <kbd>K</kbd> late. Controles USB ou Bluetooth também funcionam.</p>
+    <h3>O que tem no caminho</h3>
+    <div class="legend">
+      <i style="background:#ffc83d"></i><span><b>Coleira de Ouro</b>: protege de um golpe. Com 3, vira Fúria Dourada por 10 segundos e nada te segura.</span>
+      <i style="background:#c99a5e"></i><span><b>Caixas</b>: pule em cima ou lata. Quebrar todas vale uma patinha.</span>
+      <i style="background:#a8ecff"></i><span><b>Bomba de Banho</b>: encostou, ela espuma e estoura. Lata de longe e corra.</span>
+      <i style="background:#4db8ff"></i><span><b>Caixa da patinha</b>: uma vida extra. 100 ossos também dão uma.</span>
+      <i style="background:#ffe14d"></i><span><b>Xixi no hidrante</b>: chegue perto e aperte LATIR (o botão vira XIXI). Marca o território e vira o ponto de controle se você cair.</span>
+      <i style="background:#8a5a33"></i><span><b>Montinho de terra</b>: aperte LATIR em cima dele (vira CAVAR) pra desenterrar um tesouro. Cada tesouro libera um acessório novo; os chefões também deixam um.</span>
+    </div>
+    <h3>Patinhas</h3>
+    <p>Cada fase dá até 3: uma por chegar, uma por quebrar todas as caixas e uma por chegar rápido.</p>
+  </div>
+</section>
+
+<section class="screen dim" id="s-pause">
+  <div class="card" style="width:min(94vw,420px)">
+    <h2>Pausado</h2>
+    <div style="display:grid;gap:10px">
+      <button class="btn wide" id="pResume">Continuar</button>
+      <button class="btn alt wide" id="pRestart">Recomeçar</button>
+      <div class="row"><button class="btn alt sm" id="pMusic" style="flex:1">Música</button><button class="btn alt sm" id="pSfx" style="flex:1">Sons</button></div>
+      <button class="btn red wide" id="pQuit">Sair</button>
+    </div>
+  </div>
+</section>
+
+<section class="screen dim" id="s-result">
+  <div class="card" id="resCard" style="width:min(94vw,520px)"></div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
+<script src="js/core.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/models.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/world.js"></script>
+<script src="js/player.js"></script>
+<script src="js/bosses.js"></script>
+<script src="js/net.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

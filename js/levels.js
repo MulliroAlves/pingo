@@ -29,6 +29,21 @@
       cap: [0xa3acb7, 0x96a0ab], side: 0x555c66, raised: [0xe2b53c, 0xd4a733], rside: 0x8a6e22,
       voidKind: 'pit', voidY: -8, edge: 'rail', music: 'fabrica',
     },
+    arena: {
+      label: 'Parque de Agility', sky: [0x4fb2ff, 0xe3f5ff], fog: 0xd2edff, fogNear: 20, fogFar: 56, hemi: [0xffffff, 0x4f8a3a, 1.0], dir: 0.62,
+      cap: [0x6fcb4c, 0x62bf42], side: 0x6a4a2e, raised: [0xe8c58a, 0xdcb87c], rside: 0x9a7448,
+      voidKind: 'water', voidY: -0.7, edge: 'rope', music: 'agility', decor: 'agility',
+    },
+    arenaTarde: {
+      label: 'Parque ao Pôr do Sol', sky: [0xff9a5a, 0xffe2b8], fog: 0xffd2a6, fogNear: 19, fogFar: 54, hemi: [0xfff0dd, 0x6a5a3a, 1.0], dir: 0.55,
+      cap: [0x78c450, 0x6bb846], side: 0x6a4a2e, raised: [0xe8c58a, 0xdcb87c], rside: 0x9a7448,
+      voidKind: 'water', voidY: -0.7, edge: 'rope', music: 'agility', decor: 'agility',
+    },
+    arenaNoite: {
+      label: 'Estádio à Noite', sky: [0x0c1236, 0x3a3a7a], fog: 0x262a58, fogNear: 16, fogFar: 48, hemi: [0xc8d2ff, 0x2a3040, 0.95], dir: 0.42,
+      cap: [0x4fae44, 0x46a03d], side: 0x4a3a2a, raised: [0xcfb07a, 0xc2a36e], rside: 0x7a5c38,
+      voidKind: 'water', voidY: -0.7, edge: 'rope', music: 'agility', decor: 'agility', night: true,
+    },
   };
 
   const CH = {
@@ -69,6 +84,23 @@
     crushers: ['_______|.......', '_______|...C...', '_______|.......', '_______|.C...C.', '_______|.......', '_______|.......'],
     treasureL: ['_______|.......', '_______|o......', '_______|T......', '_______|.......'],
     treasureR: ['_______|.......', '_______|......o', '_______|......T', '_______|.......'],
+    /* agility em dupla: H barreira, U pneu, N túnel, W slalom, A rampa em A, G gangorra, K passarela,
+       M mesa (os dois juntos), Y placas (uma pra cada), D porteira que abre com a mesa ou as placas */
+    a_start: ['_______|.......', '_______|..s.2..', '_______|.......', '_______|...o...'],
+    a_end: ['_______|.......', '_______|.......', '_______|...e...', '_______|.......', '_______|.......', '_______|.......'],
+    a_run: ['_______|...o...', '_______|.......', '_______|...o...', '_______|.......'],
+    a_hurdle: ['_______|.......', '_______|...H...', '_______|...O...', '_______|.......', '_______|.......'],
+    a_tire: ['_______|.......', '_______|...U...', '_______|.......', '_______|...o...', '_______|.......'],
+    a_tunnel: ['_______|.......', '_______|...N...', '_______|.......', '_______|.......', '_______|.......', '_______|.......', '_______|...o...', '_______|.......'],
+    a_weave: ['_______|.......', '_______|...W...', '_______|.......', '_______|.......', '_______|.......', '_______|.......', '_______|.......', '_______|.......', '_______|.......', '_______|.......', '_______|...o...', '_______|.......'],
+    a_aframe: ['_______|.......', '_______|...A...', '_______|.......', '_______|.......', '_______|.......', '_______|.......', '_______|.......', '_______|.......'],
+    a_seesaw: ['_______|.......', '_______|...G...', '_______|.......', '_______|.......', '_______|.......', '_______|.......', '_______|.......'],
+    a_walk: ['_______|.......', '_______|...K...', '_______|.......', '_______|.......', '_______|.......', '_______|.......', '_______|.......', '_______|.......', '_______|.......', '_______|.......', '_______|.......'],
+    a_table: ['_______|.......', '_______|.......', '_______|...M...', '_______|.......', '_______|.......', '_______|...D...', '_______|.......', '_______|...o...'],
+    a_plates: ['_______|.......', '_______|.Y...Y.', '_______|.......', '_______|.......', '_______|...D...', '_______|.......', '_______|...o...'],
+    a_gap: ['_______|.......', '.......|...O...', '_______|.......', '_______|.......'],
+    a_gap2: ['_______|.......', '.......|.......', '.......|...O...', '_______|.......', '_______|.......'],
+    a_cp: ['_______|.......', '_______|.h...h.', '_______|.......'],
   };
   PG.CHUNKS = CH;
 
@@ -148,6 +180,63 @@
     { id: 'h-cidade', name: 'Terraço', theme: 'cidade', rows: HUNT },
   ];
 
+  /* ---------- modos juntos (cooperativos) ---------- */
+  PG.AGILITY = [
+    {
+      id: 'ag-1', name: 'Treino no Parque', theme: 'arena', locks: 1, par: 32,
+      chunks: ['a_start', 'tip:agility', 'a_run', 'a_hurdle', 'a_run', 'tip:tire', 'a_tire', 'a_hurdle', 'tip:tunnel', 'a_tunnel', 'a_run', 'tip:weave', 'a_weave', 'a_cp', 'tip:table', 'a_table', 'a_run', 'tip:aframe', 'a_aframe', 'a_hurdle', 'a_tire', 'a_run', 'a_end'],
+    },
+    {
+      id: 'ag-2', name: 'Copa do Pôr do Sol', theme: 'arenaTarde', locks: 2, par: 58,
+      chunks: ['a_start', 'tip:agility', 'a_hurdle', 'a_hurdle', 'a_tire', 'a_run', 'a_gap', 'tip:seesaw', 'a_seesaw', 'a_run', 'tip:plates', 'a_plates', 'tip:weave', 'a_weave', 'a_cp', 'a_tunnel', 'a_hurdle', 'a_run', 'a_gap2', 'tip:walk', 'a_walk', 'tip:table', 'a_table', 'a_tire', 'a_aframe', 'a_hurdle', 'a_end'],
+    },
+    {
+      id: 'ag-3', name: 'Final Noturna', theme: 'arenaNoite', locks: 3, par: 85,
+      chunks: ['a_start', 'tip:agility', 'a_hurdle', 'a_tire', 'a_run', 'a_gap2', 'a_weave', 'a_seesaw', 'tip:plates', 'a_plates', 'a_aframe', 'a_cp', 'movers', 'a_walk', 'a_tunnel', 'a_hurdle', 'a_hurdle', 'a_cp', 'islands', 'a_tire', 'tip:table', 'a_table', 'a_seesaw', 'a_weave', 'a_plates', 'a_hurdle', 'a_end'],
+    },
+  ];
+  // arena da caça ao tesouro: X é o montão (precisa dos dois cavando juntos)
+  const TREAS = [
+    '___________|...........',
+    '_--_____--_|...........',
+    '_--_____--_|.....j.....',
+    '___________|...........',
+    '___________|...........',
+    '___________|.....X.....',
+    '___________|...........',
+    '___________|...........',
+    '_--_____--_|...........',
+    '_--_____--_|...........',
+    '___________|...s...2...',
+  ];
+  const TREAS2 = [
+    '___________|...........',
+    '_---___---_|...........',
+    '_---___---_|...........',
+    '___________|.....j.....',
+    '___________|...........',
+    '___________|.....X.....',
+    '___________|...........',
+    '__-_____-__|...........',
+    '___________|...........',
+    '___________|...........',
+    '___________|...s...2...',
+  ];
+  PG.TREASURE_ARENAS = [
+    { id: 't-quintal', name: 'Horta da Vovó', theme: 'quintal', rows: TREAS, critters: ['mole', 'frog', 'mouse', 'mole'] },
+    { id: 't-casa', name: 'Sala Bagunçada', theme: 'casa', rows: TREAS2, critters: ['mouse', 'mole', 'frog', 'mouse'] },
+    { id: 't-cidade', name: 'Terraço Noturno', theme: 'cidade', rows: TREAS, critters: ['mouse', 'frog', 'mole', 'frog'] },
+  ];
+  PG.COOP_MODES = { agility: true, treasure: true };
+  PG.MODE_NAMES = { race: 'Corrida', hunt: 'Caça aos Ossos', agility: 'Agility em Dupla', treasure: 'Tesouro em Dupla' };
+  PG.levelFor = function (mode, id) {
+    if (mode === 'hunt') return PG.HUNT_ARENAS.find((a) => a.id === id) || null;
+    if (mode === 'agility') return PG.AGILITY.find((a) => a.id === id) || null;
+    if (mode === 'treasure') return PG.TREASURE_ARENAS.find((a) => a.id === id) || null;
+    const l = PG.levelById(id);
+    return l && !l.boss ? l : null;
+  };
+
   PG.TIPS = {
     move: { kb: 'Ande com WASD ou as setas', touch: 'Arraste o dedo no lado esquerdo pra andar', pad: 'Ande com o analógico' },
     jump: { kb: 'ESPAÇO pula os buracos', touch: 'Toque em PULAR pra passar os buracos', pad: 'Botão A pula' },
@@ -167,6 +256,18 @@
     crusher: { all: 'Prensas descem com tudo: passe quando subirem' },
     pee: { kb: 'Aperte F perto do hidrante: xixi marca o ponto de controle!', touch: 'Toque em XIXI perto do hidrante pra marcar o ponto de controle!', pad: 'Aperte X perto do hidrante: xixi marca o ponto de controle!' },
     dig: { kb: 'Aperte F no montinho de terra pra cavar um tesouro!', touch: 'Toque em CAVAR no montinho de terra pra achar um tesouro!', pad: 'Aperte X no montinho de terra pra cavar um tesouro!' },
+    growl: { kb: 'Pertinho da dupla, o latido vira ROSNADO: empurra o outro pra longe!', touch: 'Pertinho da dupla, o botão vira ROSNAR: empurra o outro pra longe!', pad: 'Pertinho da dupla, o latido vira ROSNADO: empurra o outro pra longe!' },
+    bite: { kb: 'Saiu um bicho com o tesouro! Chegue perto e aperte F pra MORDER', touch: 'Saiu um bicho com o tesouro! Chegue perto e toque em MORDER', pad: 'Saiu um bicho com o tesouro! Chegue perto e aperte X pra MORDER' },
+    bigdig: { kb: 'Montão: os dois segurando CAVAR ao mesmo tempo!', touch: 'Montão: os dois segurando CAVAR ao mesmo tempo!', pad: 'Montão: os dois segurando CAVAR ao mesmo tempo!' },
+    agility: { all: 'Agility: passe por todos os obstáculos. Cada erro é FALTA e soma 5 segundos pra dupla' },
+    tire: { all: 'Pneu: pule por dentro do pneu. Por baixo ou por cima é falta' },
+    tunnel: { all: 'Túnel: entre por baixo e atravesse até o fim' },
+    weave: { all: 'Slalom: zigue-zague entre as estacas, uma de cada lado' },
+    table: { all: 'Mesa: os dois em cima ao mesmo tempo pra abrir a porteira!' },
+    aframe: { all: 'Rampa em A: suba e desça por cima dela' },
+    seesaw: { all: 'Gangorra: suba, ela vira, e desça pelo outro lado' },
+    plates: { all: 'Placas: cada um numa placa ao mesmo tempo pra abrir a porteira!' },
+    walk: { all: 'Passarela: suba e atravesse sem cair dos lados' },
   };
 
   PG.buildLevelData = function (def) {

@@ -187,6 +187,77 @@
       noise({ filter: 'highpass', f0: 5000, dur: 0.8, gain: 0.06, t: t + 0.4 });
     },
     crush() { tone({ type: 'sine', f0: 90, f1: 40, dur: 0.25, gain: 0.45 }); noise({ filter: 'lowpass', f0: 600, dur: 0.2, gain: 0.3 }); },
+    growl() {
+      const c = A.ctx, t = c.currentTime;
+      const osc = c.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(92, t);
+      osc.frequency.linearRampToValueAtTime(124, t + 0.22);
+      osc.frequency.linearRampToValueAtTime(84, t + 0.58);
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 760;
+      const am = c.createGain(); am.gain.value = 0.55;
+      const lfo = c.createOscillator(); lfo.frequency.value = 27;
+      const lg = c.createGain(); lg.gain.value = 0.45;
+      lfo.connect(lg); lg.connect(am.gain);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.42, t + 0.05);
+      g.gain.setValueAtTime(0.42, t + 0.46);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.62);
+      osc.connect(f); f.connect(am); am.connect(g); g.connect(A.sfx);
+      osc.start(t); osc.stop(t + 0.66); lfo.start(t); lfo.stop(t + 0.66);
+      noise({ filter: 'bandpass', f0: 420, q: 1.3, dur: 0.56, gain: 0.16, attack: 0.04, t });
+    },
+    yelp() {
+      const t = A.ctx.currentTime;
+      tone({ type: 'sine', f0: 1500, f1: 900, dur: 0.14, gain: 0.2, t });
+      tone({ type: 'sine', f0: 1350, f1: 760, dur: 0.12, gain: 0.13, t: t + 0.13 });
+    },
+    crunch() {
+      const t = A.ctx.currentTime;
+      for (let i = 0; i < 4; i++) noise({ filter: 'bandpass', f0: 1800 + i * 300, q: 1.5, dur: 0.05, gain: 0.3, t: t + i * 0.07 });
+    },
+    boost() {
+      const t = A.ctx.currentTime;
+      tone({ type: 'square', f0: 330, f1: 1320, dur: 0.32, gain: 0.12, lp: 3000, t: t + 0.1 });
+      tone({ type: 'triangle', f0: 660, f1: 1760, dur: 0.28, gain: 0.12, t: t + 0.16 });
+    },
+    bite() {
+      const t = A.ctx.currentTime;
+      noise({ filter: 'highpass', f0: 2600, dur: 0.06, gain: 0.32, t });
+      tone({ type: 'square', f0: 320, f1: 110, dur: 0.09, gain: 0.2, lp: 1600, t });
+    },
+    fault() {
+      const t = A.ctx.currentTime;
+      tone({ type: 'sawtooth', f0: 155, dur: 0.38, gain: 0.2, lp: 900, t });
+      tone({ type: 'square', f0: 116, dur: 0.38, gain: 0.1, lp: 600, t });
+    },
+    clean() {
+      const t = A.ctx.currentTime;
+      tone({ type: 'triangle', f0: 1318, dur: 0.09, gain: 0.18, t });
+      tone({ type: 'triangle', f0: 1760, dur: 0.14, gain: 0.16, t: t + 0.07 });
+    },
+    gate() {
+      const t = A.ctx.currentTime;
+      noise({ filter: 'bandpass', f0: 500, f1: 300, q: 3, dur: 0.5, gain: 0.18, t });
+      [392, 523, 659, 784, 1046].forEach((f, i) => tone({ type: 'square', f0: f, dur: 0.18, gain: 0.11, lp: 3000, t: t + 0.12 + i * 0.07 }));
+    },
+    pop() {
+      const t = A.ctx.currentTime;
+      tone({ type: 'sine', f0: 260, f1: 980, dur: 0.12, gain: 0.26, t });
+      noise({ filter: 'lowpass', f0: 1200, f1: 300, dur: 0.14, gain: 0.25, t });
+    },
+    squeak() {
+      const t = A.ctx.currentTime;
+      tone({ type: 'sine', f0: 1900, f1: 2500, dur: 0.08, gain: 0.12, t: t + 0.1 });
+      tone({ type: 'sine', f0: 2100, f1: 2700, dur: 0.08, gain: 0.1, t: t + 0.22 });
+    },
+    escape() { tone({ type: 'triangle', f0: 950, f1: 260, dur: 0.45, gain: 0.16 }); },
+    thunk() {
+      const t = A.ctx.currentTime;
+      tone({ type: 'sine', f0: 120, f1: 55, dur: 0.16, gain: 0.4, t });
+      noise({ filter: 'lowpass', f0: 500, dur: 0.12, gain: 0.25, t });
+    },
   };
   A.play = function (name) {
     if (!A.ctx || !A.sfxOn || !S[name]) return;
@@ -236,6 +307,18 @@
       chords: ['E2', 'C#2', 'A1', 'B1'], bp: 'R.O.R.O.R.O.R.O.',
       lead1: 'E5 G#5 B5 E6 B5 G#5 E5 G#5 B5 E6 B5 G#5 E5 G#5 B5 E6 C#5 E5 G#5 C#6 G#5 E5 C#5 E5 G#5 C#6 G#5 E5 C#5 E5 G#5 C#6 A4 C#5 E5 A5 E5 C#5 A4 C#5 E5 A5 E5 C#5 A4 C#5 E5 A5 B4 D#5 F#5 B5 F#5 D#5 B4 D#5 F#5 B5 F#5 D#5 B4 D#5 F#5 B5',
       kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.',
+    },
+    agility: {
+      bpm: 150, lead: 'square', bass: 'triangle', lg: 0.1, lp: 2800,
+      chords: ['A2', 'E2', 'F#2', 'D2', 'A2', 'E2', 'D2', 'E2'], bp: 'R.5.O.5.R.5.O.5.',
+      lead1: 'A4 - C#5 - E5 - A5 - - - E5 - C#5 - E5 - B4 - E5 - G#5 - B5 - - - G#5 - E5 - G#5 - C#5 - F#5 - A5 - C#6 - - - A5 - F#5 - A5 - D5 - F#5 - A5 - D6 - - - - - C#6 - B5 - A5 - - - E5 - A5 - C#6 - - - B5 - A5 - G#5 - - - E5 - G#5 - B5 - - - A5 - G#5 - F#5 - A5 - D6 - F#6 - E6 - D6 - C#6 - B5 - B5 - - - G#5 - E5 - B4 - - - . . . .',
+      kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.',
+    },
+    tesouro: {
+      bpm: 112, lead: 'triangle', bass: 'triangle', lg: 0.2,
+      chords: ['D2', 'F2', 'G2', 'A2', 'D2', 'F2', 'C2', 'A1'], bp: 'R...O.5.R...O.5.',
+      lead1: 'D5 - F5 - A5 - - - G5 - F5 - E5 - D5 - C5 - F5 - A5 - C6 - - - A5 - - - . . B4 - D5 - G5 - B5 - A5 - G5 - F5 - E5 - E5 - - - C#5 - - - A4 - - - . . . . A5 - . A5 G5 - F5 - G5 - A5 - D6 - - - C6 - A5 - F5 - A5 - C6 - D6 - C6 - A5 - G5 - E5 - C5 - E5 - G5 - - - E5 - G5 - A5 - - - - - - - E5 - C#5 - A4 - - -',
+      kick: 'x.....x.x.......', snare: '....x.......x...', hat: '..x...x...x...x.',
     },
     chase: {
       bpm: 160, lead: 'square', bass: 'sawtooth', lg: 0.1, lp: 2400,

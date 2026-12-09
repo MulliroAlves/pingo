@@ -64,13 +64,23 @@ input.txt:focus{outline:3px solid var(--sky);outline-offset:2px}
 
 /* título */
 #s-title{justify-content:flex-start;align-items:stretch;background:linear-gradient(90deg,rgba(27,19,32,.72) 0%,rgba(27,19,32,.25) 48%,rgba(27,19,32,0) 70%)}
-.tbox{display:flex;flex-direction:column;justify-content:center;gap:18px;width:min(460px,100%);padding:10px 4px}
-.logo{font:clamp(70px,13vw,132px)/.86 "Lilita One",sans-serif;color:var(--gold);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;text-shadow:0 8px 0 var(--ink);margin:0;letter-spacing:1px}
+.tbox{display:flex;flex-direction:column;justify-content:center;justify-content:safe center;gap:clamp(8px,2.6vh,18px);width:min(460px,100%);padding:10px 4px;max-height:100%;overflow-y:auto;touch-action:pan-y}
+.logo{font:clamp(52px,min(13vw,18vh),132px)/.86 "Lilita One",sans-serif;color:var(--gold);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;text-shadow:0 8px 0 var(--ink);margin:0;letter-spacing:1px}
 .ribbon{align-self:flex-start;font:clamp(22px,3.6vw,32px)/1 "Lilita One",sans-serif;background:var(--red);color:#fff;border:3px solid var(--ink);padding:8px 16px 10px;border-radius:12px;transform:rotate(-3deg);box-shadow:0 5px 0 var(--ink);margin-top:-6px}
 .menu{display:grid;gap:12px;max-width:340px}
 .menu .btn{justify-content:flex-start;font-size:22px}
 .mini{display:flex;gap:10px;flex-wrap:wrap}
 .hello{font-weight:900;font-size:15px;color:var(--cream);opacity:.9}
+@media (orientation:landscape) and (max-height:620px){
+  .tbox{gap:8px;padding:2px 4px;width:min(540px,100%)}
+  .logo{font-size:clamp(44px,15vh,92px);-webkit-text-stroke:4px var(--ink);text-shadow:0 5px 0 var(--ink)}
+  .ribbon{font-size:clamp(16px,4.6vh,24px);padding:6px 12px 8px;margin-top:-4px}
+  .hello{font-size:13px}
+  .menu{grid-template-columns:1fr 1fr;max-width:480px;gap:8px}
+  .menu .btn{font-size:17px;padding:8px 12px;min-height:40px}
+  .menu .btn.big{grid-column:1/-1;font-size:20px}
+  .mini .btn.sm{min-height:36px;padding:6px 11px;font-size:14px;box-shadow:0 3px 0 var(--ink)}
+}
 @media (max-width:700px) and (orientation:portrait){
   #s-title{background:linear-gradient(180deg,rgba(27,19,32,.55) 0%,rgba(27,19,32,0) 30%,rgba(27,19,32,0) 45%,rgba(27,19,32,.8) 78%);justify-content:center}
   .tbox{justify-content:space-between;align-items:center;text-align:center;width:100%}
@@ -126,6 +136,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .hcol.fury i{border-color:#fff;background:var(--gold);box-shadow:0 0 12px var(--gold)}
 .sp{flex:1}
 .hb.tm{font-size:17px}
+.hb.flt{font-size:16px}
+.hb.team{border-color:rgba(255,200,61,.6)}
 #boss{position:fixed;left:50%;transform:translateX(-50%);top:max(56px,calc(env(safe-area-inset-top) + 50px));width:min(420px,70vw);display:none;z-index:6;pointer-events:none;text-align:center;font:18px/1 "Lilita One",sans-serif;color:#fff;-webkit-text-stroke:1px var(--ink)}
 #boss .bar{height:16px;border:3px solid var(--ink);border-radius:10px;background:#3a2a40;margin-top:5px;overflow:hidden}
 #boss .bar i{display:block;height:100%;background:linear-gradient(90deg,#ff5d6c,#ffb36b);transition:width .3s}
@@ -143,12 +155,15 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .tbark{width:74px;height:74px;right:calc(max(18px,env(safe-area-inset-right)) + 104px);bottom:max(18px,env(safe-area-inset-bottom));background:var(--red);color:#fff}
 .tbark.pee{background:#ffe14d;color:var(--ink);animation:ctx .55s ease-in-out infinite alternate}
 .tbark.dig{background:#a0673a;color:#fff;animation:ctx .55s ease-in-out infinite alternate}
+.tbark.growl{background:#ff7a3d;color:#fff;animation:ctx .4s ease-in-out infinite alternate}
+.tbark.bite{background:#7b4fd0;color:#fff;animation:ctx .4s ease-in-out infinite alternate}
 @keyframes ctx{from{transform:scale(1)}to{transform:scale(1.1)}}
 .opt.lock{opacity:.5;cursor:not-allowed;box-shadow:none}
 .tjump.small{width:76px;height:76px;right:12px;bottom:18px;font-size:14px}
 .tbark.small{width:62px;height:62px;right:96px;bottom:12px;font-size:13px}
 #tip{position:fixed;left:50%;bottom:max(130px,calc(env(safe-area-inset-bottom) + 120px));transform:translate(-50%,20px);max-width:min(560px,88vw);background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 var(--ink);padding:10px 16px;font-weight:900;text-align:center;opacity:0;transition:opacity .25s,transform .25s;z-index:8;pointer-events:none}
 #tip.on{opacity:1;transform:translate(-50%,0)}
+@media (orientation:landscape) and (max-height:520px){#tip{bottom:auto;top:max(52px,calc(env(safe-area-inset-top) + 46px));font-size:13px;padding:6px 12px;max-width:min(460px,64vw);border-width:2px;box-shadow:0 3px 0 var(--ink)}}
 #toast{position:fixed;left:50%;top:max(70px,calc(env(safe-area-inset-top) + 64px));transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
 #toast div{background:var(--ink);color:var(--cream);border:2px solid var(--gold);border-radius:12px;padding:8px 14px;font-weight:900;font-size:14px;max-width:88vw;text-align:center}
 #count{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:9;pointer-events:none;font:clamp(90px,22vw,200px)/1 "Lilita One",sans-serif;color:var(--gold);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;text-shadow:0 10px 0 var(--ink)}
@@ -244,8 +259,10 @@ kbd{font:800 13px Nunito,sans-serif;border:2px solid var(--ink);border-bottom-wi
     </div>
     <label class="lbl">Modo</label>
     <div class="seg" id="duoMode">
-      <button class="opt sel" data-v="race"><span>Corrida<small>Quem chegar primeiro na casinha</small></span></button>
-      <button class="opt" data-v="hunt"><span>Caça aos Ossos<small>90 segundos, quem pegar mais</small></span></button>
+      <button class="opt sel" data-v="race"><span>Corrida<small>Contra · com ração turbo</small></span></button>
+      <button class="opt" data-v="hunt"><span>Caça aos Ossos<small>Contra · 90 segundos</small></span></button>
+      <button class="opt" data-v="agility"><span>Agility em Dupla<small>Juntos · obstáculos</small></span></button>
+      <button class="opt" data-v="treasure"><span>Tesouro em Dupla<small>Juntos · cavar e morder</small></span></button>
     </div>
     <label class="lbl" id="duoLvlLbl">Fase</label>
     <div class="seg" id="duoLvl"></div>
@@ -278,6 +295,7 @@ kbd{font:800 13px Nunito,sans-serif;border:2px solid var(--ink);border-bottom-wi
       <div class="plist" id="onPlayers"></div>
       <p class="note" id="onInfo"></p>
       <button class="btn wide" id="onGo" disabled>Começar partida</button>
+      <button class="btn alt wide" id="onMode" style="margin-top:10px">Trocar modo ou fase</button>
     </div>
   </div>
 </section>
@@ -285,7 +303,7 @@ kbd{font:800 13px Nunito,sans-serif;border:2px solid var(--ink);border-bottom-wi
 <section class="screen dim" id="s-rank">
   <div class="card">
     <div class="head"><button class="btn alt back" data-back aria-label="Voltar">&larr;</button><h2>Ranking</h2></div>
-    <div class="tabs"><button class="btn sm" id="tabA">Aventura</button><button class="btn sm alt" id="tabB">2 Jogadores</button></div>
+    <div class="tabs"><button class="btn sm" id="tabA">Aventura</button><button class="btn sm alt" id="tabB">Contra</button><button class="btn sm alt" id="tabC">Juntos</button></div>
     <p class="note" id="rankStatus"></p>
     <div id="rankBody"></div>
   </div>
@@ -316,6 +334,16 @@ kbd{font:800 13px Nunito,sans-serif;border:2px solid var(--ink);border-bottom-wi
     </div>
     <h3>Patinhas</h3>
     <p>Cada fase dá até 3: uma por chegar, uma por quebrar todas as caixas e uma por chegar rápido.</p>
+    <h3>2 jogadores: contra</h3>
+    <div class="legend">
+      <i style="background:#ff7a3d"></i><span><b>Rosnar</b>: pertinho da dupla, o LATIR vira ROSNAR e empurra o outro cachorro pra longe.</span>
+      <i style="background:#e63946"></i><span><b>Pote de ração</b> (na Corrida): comeu, fica mais rápido por 3 segundos. O pote enche de novo depois de um tempo.</span>
+    </div>
+    <h3>2 jogadores: juntos</h3>
+    <div class="legend">
+      <i style="background:#2a6fdb"></i><span><b>Agility em Dupla</b>: barreiras, pneu, túnel, slalom, rampas e gangorra. Cada erro é falta e soma 5 segundos. Na mesa e nas placas, os dois precisam estar juntos pra porteira abrir.</span>
+      <i style="background:#7b4fd0"></i><span><b>Tesouro em Dupla</b>: cavem os montinhos. Se sair um bicho, MORDAM antes que ele fuja. O latido deixa o bicho tonto, e o montão só abre com os dois cavando ao mesmo tempo.</span>
+    </div>
   </div>
 </section>
 
@@ -343,6 +371,7 @@ kbd{font:800 13px Nunito,sans-serif;border:2px solid var(--ink);border-bottom-wi
 <script src="js/levels.js"></script>
 <script src="js/world.js"></script>
 <script src="js/player.js"></script>
+<script src="js/coop.js"></script>
 <script src="js/bosses.js"></script>
 <script src="js/net.js"></script>
 <script src="js/main.js"></script>

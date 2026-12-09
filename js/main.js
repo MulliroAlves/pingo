@@ -246,7 +246,7 @@
   };
 
   /* ---------- 2 jogadores ---------- */
-  const duo = { where: 'local', mode: 'race', lvl: '1-1', arena: 'h-casa', p2coat: (P2 && P2.coat) || 'ruivo' };
+  const duo = { where: 'local', mode: 'race', sel: { race: '1-1', hunt: 'h-casa', agility: 'ag-1', treasure: 't-quintal' }, p2coat: (P2 && P2.coat) || 'ruivo' };
   function segPick(id, key, after) {
     $(id).querySelectorAll('.opt').forEach((b) => b.addEventListener('click', () => {
       $(id).querySelectorAll('.opt').forEach((o) => o.classList.toggle('sel', o === b));
@@ -255,18 +255,26 @@
       if (after) after();
     }));
   }
+  const isCoop = (mode) => !!PG.COOP_MODES[mode];
+  function modeList(mode) {
+    if (mode === 'hunt') return PG.HUNT_ARENAS.map((a) => ({ id: a.id, name: a.name, sub: PG.THEMES[a.theme].label }));
+    if (mode === 'treasure') return PG.TREASURE_ARENAS.map((a) => ({ id: a.id, name: a.name, sub: PG.THEMES[a.theme].label }));
+    if (mode === 'agility') return PG.AGILITY.map((a, i) => ({ id: a.id, name: a.name, sub: ['Fácil', 'Médio', 'Difícil'][i] || '' }));
+    return PG.LEVELS.filter((l) => !l.boss).map((l) => ({ id: l.id, name: l.name, sub: 'Fase ' + l.id }));
+  }
   function renderDuoLevels() {
-    const list = duo.mode === 'hunt' ? PG.HUNT_ARENAS.map((a) => ({ id: a.id, name: a.name, sub: PG.THEMES[a.theme].label })) : PG.LEVELS.filter((l) => !l.boss).map((l) => ({ id: l.id, name: l.name, sub: 'Fase ' + l.id }));
-    const cur = duo.mode === 'hunt' ? duo.arena : duo.lvl;
-    $('duoLvlLbl').textContent = duo.mode === 'hunt' ? 'Arena' : 'Fase';
+    const list = modeList(duo.mode);
+    if (!list.some((l) => l.id === duo.sel[duo.mode])) duo.sel[duo.mode] = list[0].id;
+    const cur = duo.sel[duo.mode];
+    $('duoLvlLbl').textContent = duo.mode === 'hunt' || duo.mode === 'treasure' ? 'Arena' : duo.mode === 'agility' ? 'Circuito' : 'Fase';
     $('duoLvl').innerHTML = list.map((l) => '<button class="opt' + (l.id === cur ? ' sel' : '') + '" data-v="' + l.id + '"><span>' + esc(l.name) + '<small>' + esc(l.sub) + '</small></span></button>').join('');
     $('duoLvl').querySelectorAll('.opt').forEach((b) => b.addEventListener('click', () => {
       $('duoLvl').querySelectorAll('.opt').forEach((o) => o.classList.toggle('sel', o === b));
-      if (duo.mode === 'hunt') duo.arena = b.dataset.v; else duo.lvl = b.dataset.v;
+      duo.sel[duo.mode] = b.dataset.v;
       PG.audio.play('click');
     }));
     $('duoP2').style.display = duo.where === 'local' ? '' : 'none';
-    $('duoGo').textContent = duo.where === 'local' ? 'Começar' : 'Ir para a sala online';
+    $('duoGo').textContent = duo.where === 'local' ? 'Começar' : ON.o ? 'Voltar pra sala com esse modo' : 'Ir para a sala online';
   }
   segPick('duoWhere', 'where', renderDuoLevels);
   segPick('duoMode', 'mode', renderDuoLevels);
@@ -287,7 +295,7 @@
     P2 = { nick: PG.cleanNick($('nick2').value) || 'Jogador 2', coat: duo.p2coat, acc: duo.p2acc || '' };
     if (PG.nickKey(P2.nick) === PG.nickKey(nick1())) P2.nick = P2.nick + ' 2';
     PG.store.set('profile2', P2);
-    startSession({ kind: 'duo', mode: duo.mode, lvl: duo.mode === 'hunt' ? duo.arena : duo.lvl });
+    startSession({ kind: 'duo', mode: duo.mode, lvl: duo.sel[duo.mode] });
   });
 
   /* ---------- sessão de jogo ---------- */
@@ -299,29 +307,41 @@
     $('boss').style.display = 'none';
   }
   function startSession(sess) {
+    if (sess.kind !== 'online' && ON.o) ON.leave();
     clearWorld();
     G.session = sess;
     G.paused = false;
-    G.winner = null; G.ended = false; G.finishT = 0; G.rivalDone = null; G.myDone = null; G.rivalLeftT = 0;
-    const hunt = sess.mode === 'hunt';
-    const def = hunt ? PG.HUNT_ARENAS.find((a) => a.id === sess.lvl) : PG.levelById(sess.lvl);
+    G.winner = null; G.ended = false; G.finishT = 0; G.rivalDone = null; G.myDone = null; G.rivalLeftT = 0; G.lastGn = 0; G.coopRes = null;
+    const def = sess.kind === 'adv' ? PG.levelById(sess.lvl) : PG.levelFor(sess.mode, sess.lvl);
     if (!def) { show('title'); return; }
     G.def = def;
     const mode = sess.kind === 'adv' ? 'adventure' : sess.mode;
+    const arena = mode === 'hunt' || mode === 'treasure';
+    G.timed = arena;
     const w = new PG.World(def, { mode, seed: sess.seed || 7 });
     G.world = w;
-    const camMode = def.chase ? 'chase' : (def.boss || hunt) ? 'arena' : 'follow';
+    const camMode = def.chase ? 'chase' : mode === 'treasure' ? 'near' : (def.boss || arena) ? 'arena' : 'follow';
     const local2 = sess.kind === 'duo';
     input.mode = local2 ? 'duo' : 'solo';
     input.clear();
     const p1 = new PG.Player(w, 0, { nick: nick1(), coat: coat1(), acc: acc1() }, { input: input.slots[0], camMode, lives: mode === 'adventure' ? 4 : 99, tag: local2 || sess.kind === 'online', duo: local2 });
     w.players.push(p1);
     if (local2) w.players.push(new PG.Player(w, 1, { nick: nick2(), coat: P2.coat || 'ruivo', acc: acc2() }, { input: input.slots[1], camMode, lives: 99, tag: true, duo: true }));
-    if (sess.kind === 'online') { G.ghost = new PG.Ghost(w, { nick: sess.rivalNick, coat: sess.rivalCoat, acc: sess.rivalAcc || '' }, 1); w.ghosts.push(G.ghost); }
+    if (sess.kind === 'online') {
+      G.ghost = new PG.Ghost(w, { nick: sess.rivalNick, coat: sess.rivalCoat, acc: sess.rivalAcc || '' }, 1);
+      w.ghosts.push(G.ghost);
+      // cada um começa no seu lugar, pra dupla não aparecer em cima de você
+      p1.who = sess.role === 'host' ? 0 : 1;
+      if (sess.role === 'guest') { if (w.start2) { p1.x = w.start2.x; p1.y = w.start2.y; p1.z = w.start2.z; } else p1.x += 1.2; }
+      else if (!w.start2) p1.x -= 1.2;
+      p1.pz = p1.z; p1.lastGround = p1.y;
+    }
+    if (w.coop) { w.coop.online = sess.kind === 'online'; w.coop.myWho = p1.who; }
     w.onDeath = handleDeath;
     w.onFinish = handleFinish;
     w.onFury = handleFury;
     w.onTip = showTip;
+    w.onBoost = () => { if (!G.ctxTip.bowl) { G.ctxTip.bowl = true; const n = PG.store.get('tipc.bowl', 0); if (n < 2) { PG.store.set('tipc.bowl', n + 1); showTipText('Ração turbo: fica mais rápido por 3 segundos!'); } } };
     G.foundTreasure = null; G.ctxTip = {};
     w.onTreasure = () => {
       if (sess.kind !== 'adv') return { name: null, isNew: false };
@@ -334,8 +354,8 @@
       G.foundTreasure = { name: acc.name, isNew };
       return { name: acc.name, isNew };
     };
-    G.showTips = sess.kind === 'adv' && levelStars(nick1(), def.id) === 0;
-    G.music = def.boss ? 'boss' : def.chase ? 'chase' : PG.THEMES[def.theme].music;
+    G.showTips = (sess.kind === 'adv' && levelStars(nick1(), def.id) === 0) || (mode === 'agility' && !PG.store.get('coop', []).some((r) => r && r.lvl === def.id));
+    G.music = def.boss ? 'boss' : def.chase ? 'chase' : mode === 'treasure' ? 'tesouro' : PG.THEMES[def.theme].music;
     PG.audio.unlock();
     PG.audio.playSong(G.music);
     document.querySelectorAll('.screen').forEach((s) => s.classList.remove('on'));
@@ -354,7 +374,8 @@
       G.state = 'count';
       G.countT = 3.4; G.lastCount = 4;
       w.players.forEach((p) => { p.frozen = true; });
-      if (hunt) G.huntT = 90;
+      if (arena) G.huntT = mode === 'treasure' ? 120 : 90;
+      if (mode === 'treasure') setTimeout(() => { if (G.world === w && !PG.store.get('tipc.treasure', 0)) { PG.store.set('tipc.treasure', 1); showTipText('Cavem os montinhos! Se sair um bicho, MORDAM. Latido deixa o bicho tonto.'); } }, 600);
     }
     canvas.focus({ preventScroll: true });
   }
@@ -382,13 +403,19 @@
         G.state = 'finishing'; G.finishT = 2.2;
         PG.audio.stopSong(); PG.audio.play('win');
         G.world.fx.text(p.profile.nick + ' chegou!', p.x, p.y + 2, p.z, '#ffe066', true);
+      } else if (s.mode === 'agility') {
+        G.world.fx.text(p.profile.nick + ' chegou!', p.x, p.y + 2, p.z, '#ffe066', true);
+        const other = G.world.players.find((q) => q !== p);
+        if (G.world.players.every((q) => q.finished)) { G.state = 'finishing'; G.finishT = 2.0; PG.audio.stopSong(); PG.audio.play('win'); }
+        else { PG.audio.play('clean'); toast('Falta ' + (other ? other.profile.nick : 'a dupla') + ' chegar!', 2600); }
       }
-    } else if (s.kind === 'online' && s.mode === 'race') {
+    } else if (s.kind === 'online' && (s.mode === 'race' || s.mode === 'agility')) {
       G.myDone = { tm: +p.time.toFixed(2), sc: p.score, bo: p.bones, fin: true };
       ON.push(true);
       PG.audio.play('win');
-      toast(G.rivalDone ? 'Você chegou!' : 'Você chegou! Esperando sua dupla...', 3000);
-      G.waitT = 40;
+      if (s.mode === 'agility') toast(G.rivalDone ? 'Os dois chegaram!' : 'Você chegou! Agora falta sua dupla...', 3000);
+      else toast(G.rivalDone ? 'Você chegou!' : 'Você chegou! Esperando sua dupla...', 3000);
+      G.waitT = s.mode === 'agility' ? 300 : 40;
     }
   }
   function gameOver(p) {
@@ -469,7 +496,86 @@
   function matchRecord(mode, lvl, a, b, winnerNick, id, online) {
     return { id, mode, lvl, online: !!online, at: Date.now(), w: winnerNick || '', a, b };
   }
+  /* ---------- resultado dos modos juntos ---------- */
+  const CHEST = '<svg viewBox="0 0 24 24"><rect x="3.5" y="9" width="17" height="11" rx="2" fill="#c98b52" stroke="#1b1320" stroke-width="1.6"/><path d="M3.5 11c0-4 3.5-6.5 8.5-6.5s8.5 2.5 8.5 6.5z" fill="#e0a868" stroke="#1b1320" stroke-width="1.6"/><rect x="10" y="10" width="4" height="4.5" rx="1" fill="#ffc83d" stroke="#1b1320" stroke-width="1.4"/></svg>';
+  function agilityPar(def, w) { return def.par || Math.round(w.N / 3.4 + (def.locks || 0) * 6 + 8); }
+  function coopResult(online) {
+    const w = G.world, s = G.session, c = w.coop, def = G.def;
+    let A, B;
+    if (!online) {
+      const [p0, p1] = w.players;
+      const r = (p) => ({ nick: p.profile.nick, coat: p.profile.coat, score: p.score, time: p.time, fin: !!p.finished, who: p.slot });
+      A = r(p0); B = r(p1);
+    } else {
+      const p = w.players[0], me = G.myDone || { tm: p.time, sc: p.score, fin: p.finished }, rv = G.rivalDone || { tm: 9999, sc: 0, fin: false };
+      const mine = { nick: nick1(), coat: coat1(), score: me.sc, time: me.tm, fin: !!me.fin, who: p.who };
+      const theirs = { nick: s.rivalNick, coat: s.rivalCoat, score: rv.sc, time: rv.tm, fin: !!rv.fin, who: p.who ? 0 : 1 };
+      A = s.role === 'host' ? mine : theirs; B = s.role === 'host' ? theirs : mine;
+    }
+    const id = online ? s.mid : 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const rec = { id, mode: s.mode, lvl: def.id, online: !!online, at: Date.now(), a: { nick: A.nick, coat: A.coat }, b: { nick: B.nick, coat: B.coat } };
+    let title, body, stars;
+    const stat = (k, v) => '<span>' + k + '</span><span>' + v + '</span>';
+    const fOf = (x) => (online && x.who !== w.players[0].who ? c.remoteFaults : c.faults[x.who] || 0);
+    if (s.mode === 'agility') {
+      const fin = A.fin && B.fin;
+      const faults = c.teamFaults();
+      const raw = Math.max(A.time, B.time);
+      const time = raw + faults * PG.COOP_PENALTY;
+      const par = agilityPar(def, w);
+      stars = fin ? 1 + (faults === 0 ? 1 : 0) + (time <= par ? 1 : 0) : 0;
+      const score = A.score + B.score + (fin ? 1000 + Math.max(0, Math.round((par * 1.5 - time) * 20)) + (faults === 0 ? 800 : 0) : 0);
+      Object.assign(rec, { fin, time: +time.toFixed(2), faults, score, stars });
+      const prev = PG.net.coopPairBest(A.nick, B.nick, def.id, id);
+      const newRec = fin && (!prev || !prev.fin || time < prev.time);
+      title = !fin ? 'A dupla não terminou' : faults === 0 ? 'Percurso limpo!' : 'Percurso completo!';
+      body = '<div style="text-align:center;margin-bottom:8px">' + (newRec ? '<span class="badge">Novo recorde da dupla!</span>' : '') + '</div><div class="stats">' +
+        stat('Tempo da dupla', fin ? PG.fmtTime(raw) : '–') +
+        stat('Faltas (' + PG.COOP_PENALTY + ' s cada)', faults + (faults ? ' = +' + faults * PG.COOP_PENALTY + ' s' : ' ✓')) +
+        stat('Tempo final (meta ' + PG.fmtTime(par) + ')', fin ? PG.fmtTime(time) + (time <= par ? ' ✓' : '') : '–') +
+        stat('Faltas de ' + esc(A.nick), fOf(A)) + stat('Faltas de ' + esc(B.nick), fOf(B)) +
+        stat('<b>Pontos da dupla</b>', '<b>' + score + '</b>') + '</div>';
+    } else {
+      const score = c.team, ct = c.counts();
+      stars = score >= 4200 ? 3 : score >= 2800 ? 2 : score >= 1300 ? 1 : 0;
+      Object.assign(rec, { fin: true, time: 120, faults: 0, score, stars, tr: ct.tr, caught: ct.caught });
+      const prev = PG.net.coopPairBest(A.nick, B.nick, def.id, id);
+      const newRec = !prev || score > prev.score;
+      title = score >= 4200 ? 'Dupla caçadora de tesouros!' : score > 0 ? 'Tesouros da dupla!' : 'Nenhum tesouro dessa vez';
+      const who = (x) => (online ? (x.who === w.players[0].who ? c.stats[x.who] : null) : c.stats[x.who]);
+      const pl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+      const line = (x) => { const st = who(x); return st ? pl(st.dug, 'montinho', 'montinhos') + ', ' + pl(st.bit, 'mordida', 'mordidas') : 'cavou junto'; };
+      body = '<div style="text-align:center;margin-bottom:8px">' + (newRec && score > 0 ? '<span class="badge">Novo recorde da dupla!</span>' : '') + '</div><div class="stats">' +
+        stat('Tesouros', ct.tr) + stat('Bichos mordidos', ct.caught) + stat('Fugiram', ct.esc) +
+        stat(esc(A.nick), line(A)) + stat(esc(B.nick), line(B)) +
+        stat('<b>Pontos da dupla</b>', '<b>' + score + '</b>') + '</div>';
+    }
+    if (!online || !(G.rivalDone && G.rivalDone.left)) PG.net.saveCoop(rec);
+    if (online && ON.o && ON.o.sync) setTimeout(() => { if (ON.o && ON.o.sync) ON.o.sync(); }, 400);
+    G.coopRes = rec;
+    const paws = '<div class="res-stars">' + [0, 1, 2].map((i) => '<span>' + PAW(i < stars).replace('<svg', '<svg style="animation-delay:' + (i * 0.25) + 's"') + '</span>').join('') + '</div>';
+    const left = online && G.rivalDone && G.rivalDone.left;
+    const btns = online
+      ? '<div style="display:grid;gap:10px"><button class="btn wide" id="rLobby">' + (s.role === 'host' ? 'Jogar de novo (voltar à sala)' : 'Voltar à sala') + '</button><button class="btn alt wide" id="rLeave">Sair da sala</button></div>'
+      : '<div style="display:grid;gap:10px"><button class="btn wide" id="rAgain">Jogar de novo</button><div class="row"><button class="btn alt" style="flex:1" id="rDuo">Trocar modo</button><button class="btn alt" style="flex:1" id="rRank">Ranking</button></div></div>';
+    $('resCard').innerHTML = '<h2>' + (left ? 'Sua dupla saiu' : title) + '</h2><p class="note">' + esc(PG.MODE_NAMES[s.mode]) + (online ? ' online' : '') + ' · ' + esc(def.name) + ' · ' + esc(A.nick) + ' e ' + esc(B.nick) + '</p>' + paws + body + btns;
+    if (online) {
+      $('rLobby').onclick = () => { if (ON.o) ON.o.set({ st: 'lobby' }); quitToMenu('online'); };
+      $('rLeave').onclick = () => { ON.leave(); quitToMenu('title'); };
+      w.players[0].frozen = true;
+    } else {
+      $('rAgain').onclick = () => startSession(G.session);
+      $('rDuo').onclick = () => quitToMenu('duo');
+      $('rRank').onclick = () => { rankTab = 'c'; quitToMenu('rank'); };
+    }
+    endPlayUI();
+    G.state = 'result';
+    PG.audio.stopSong();
+    PG.audio.play(stars > 0 ? 'win' : 'lose');
+    show('result');
+  }
   function duoResult() {
+    if (G.world.coop) { coopResult(false); return; }
     const w = G.world, [a, b] = w.players, s = G.session;
     let win = null;
     if (s.mode === 'race') win = G.winner;
@@ -493,17 +599,20 @@
     const hud = $('hud');
     hud.innerHTML = '';
     const s = G.session, two = G.world.players.length > 1 || s.kind === 'online';
+    const coop = !!G.world.coop;
     G.hud = G.world.players.map((p, i) => {
       const v = document.createElement('div');
       v.className = 'hv';
       v.innerHTML = '<div class="hrow">' + (two ? '<span class="hb nm p' + i + '"></span>' : '') +
-        '<span class="hb">' + BONE + '<b class="bo">0</b></span><span class="hb sc"><b class="sc">0</b></span>' +
+        (coop
+          ? '<span class="hb team">' + CHEST + '<b class="tw">0</b></span>' + (s.mode === 'agility' ? '<span class="hb flt"><b class="flv">0</b>&nbsp;faltas</span>' : '<span class="hb flt"><b class="crv">0</b>&nbsp;bichos</span>')
+          : '<span class="hb">' + BONE + '<b class="bo">0</b></span><span class="hb sc"><b class="sc">0</b></span>') +
         (s.kind === 'adv' ? '<span class="hb lv">' + LIFE + '<b class="lvv">x4</b></span>' : '') +
-        '<span class="hcol"><i></i><i></i><i></i></span><span class="sp"></span><span class="hb tm"><b class="tmv"></b></span></div>';
+        (coop ? '' : '<span class="hcol"><i></i><i></i><i></i></span>') + '<span class="sp"></span><span class="hb tm"><b class="tmv"></b></span></div>';
       hud.appendChild(v);
       const q = (c) => v.querySelector(c);
       if (two) q('.nm').textContent = p.profile.nick;
-      return { v, row: q('.hrow'), bo: q('.bo'), sc: q('.sc'), lv: q('.lvv'), col: q('.hcol'), dots: v.querySelectorAll('.hcol i'), tm: q('.tmv'), last: {} };
+      return { v, row: q('.hrow'), bo: q('.bo'), sc: q('.sc'), lv: q('.lvv'), col: q('.hcol'), dots: v.querySelectorAll('.hcol i'), tm: q('.tmv'), tw: q('.tw'), flv: q('.flv'), crv: q('.crv'), last: {} };
     });
     if (s.kind === 'online') {
       const r = document.createElement('div');
@@ -516,20 +625,34 @@
   function setT(el, key, h, val) { if (h.last[key] !== val) { h.last[key] = val; el.textContent = val; } }
   function updateHUD() {
     const w = G.world, s = G.session;
+    let team = 0;
+    if (w.coop) {
+      if (s.mode === 'treasure') team = w.coop.team;
+      else {
+        w.players.forEach((p) => { team += p.score; });
+        const r = s.kind === 'online' && ON.o && ON.o.rival();
+        if (r && r.presence && r.presence.mid === s.mid) team += +r.presence.sc || 0;
+      }
+    }
     w.players.forEach((p, i) => {
       const h = G.hud[i];
       if (!h) return;
-      setT(h.bo, 'bo', h, String(p.bones));
-      setT(h.sc, 'sc', h, String(p.score));
+      if (h.bo) setT(h.bo, 'bo', h, String(p.bones));
+      if (h.sc) setT(h.sc, 'sc', h, String(p.score));
+      if (h.tw) setT(h.tw, 'tw', h, String(team));
+      if (h.flv) setT(h.flv, 'flv', h, String(w.coop.teamFaults()));
+      if (h.crv) setT(h.crv, 'crv', h, String(w.coop.counts().caught));
       if (h.lv) setT(h.lv, 'lv', h, 'x' + Math.max(0, p.lives));
-      const cl = p.fury ? 'f' : String(p.collar);
-      if (h.last.col !== cl) {
-        h.last.col = cl;
-        h.col.classList.toggle('fury', p.fury);
-        h.dots.forEach((d, k) => d.classList.toggle('on', !p.fury && k < p.collar));
+      if (h.col) {
+        const cl = p.fury ? 'f' : String(p.collar);
+        if (h.last.col !== cl) {
+          h.last.col = cl;
+          h.col.classList.toggle('fury', p.fury);
+          h.dots.forEach((d, k) => d.classList.toggle('on', !p.fury && k < p.collar));
+        }
       }
       let tm;
-      if (s.mode === 'hunt') tm = PG.fmtTime(Math.max(0, G.huntT));
+      if (G.timed) tm = PG.fmtTime(Math.max(0, G.huntT));
       else tm = PG.fmtTime(p.time);
       setT(h.tm, 'tm', h, tm);
     });
@@ -542,7 +665,7 @@
       if (rh) {
         const r = ON.o && ON.o.rival();
         const pr = r && r.presence;
-        const txt = pr ? (PG.cleanNick(pr.nick) || 'Dupla') + ': ' + (s.mode === 'hunt' ? (+pr.bo || 0) + ' ossos' : (pr.st === 'done' ? 'chegou!' : (+pr.sc || 0) + ' pts')) : 'Dupla desconectada';
+        const txt = pr ? (PG.cleanNick(pr.nick) || 'Dupla') + ': ' + (s.mode === 'hunt' ? (+pr.bo || 0) + ' ossos' : s.mode === 'treasure' ? 'cavando junto' : (pr.st === 'done' ? 'chegou!' : (+pr.sc || 0) + ' pts')) : 'Dupla desconectada';
         if (rh.textContent !== txt) rh.textContent = txt;
       }
     }
@@ -636,13 +759,31 @@
   let rankTab = 'a';
   $('tabA').addEventListener('click', () => { rankTab = 'a'; renderRank(); });
   $('tabB').addEventListener('click', () => { rankTab = 'b'; renderRank(); });
+  $('tabC').addEventListener('click', () => { rankTab = 'c'; renderRank(); });
   onShow.rank = () => renderRank();
   PG.net.on(() => { if (G.screen === 'rank') renderRank(); if (G.screen === 'online') renderOnlineStart(); updateHello(); });
   const fmtDate = (at) => { try { const d = new Date(+at); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
   const swatch = (coat) => { const c = PG.coatSwatch(coat); const hex = (n) => '#' + n.toString(16).padStart(6, '0'); return '<span class="sw" style="width:18px;height:18px;border-width:2px;display:inline-block;vertical-align:-3px;margin-right:6px;background:' + hex(c[0]) + ';--t:' + hex(c[1]) + '"></span>'; };
+  function renderCoopRank(body) {
+    const ct = PG.net.coopTable();
+    if (!ct.all.length) { body.innerHTML = '<div class="empty">Nenhuma partida em dupla ainda. Joguem o Agility ou o Tesouro em Dupla!</div>'; return; }
+    const pair = (r) => esc(r.a.nick) + ' &amp; ' + esc(r.b.nick);
+    const paws = (n) => [0, 1, 2].map((i) => PAW(i < n, 15)).join('');
+    let h = '<h3 style="font:20px \'Lilita One\',sans-serif;margin:4px 0 8px">Agility em Dupla</h3><div class="scroll"><table><tr><th>Circuito</th><th>Melhor dupla</th><th class="n">Tempo</th><th class="n">Patinhas</th></tr>' +
+      PG.AGILITY.map((c) => { const b = ct.best[c.id]; return '<tr><td>' + esc(c.name) + '</td><td>' + (b ? pair(b) : '–') + '</td><td class="n">' + (b && b.fin ? PG.fmtTime(b.time) + (b.faults ? ' (' + b.faults + ' f)' : '') : '–') + '</td><td class="n">' + (b ? paws(b.stars) : '') + '</td></tr>'; }).join('') + '</table></div>';
+    h += '<h3 style="font:20px \'Lilita One\',sans-serif;margin:18px 0 8px">Tesouro em Dupla</h3><div class="scroll"><table><tr><th>Arena</th><th>Melhor dupla</th><th class="n">Pontos</th><th class="n">Patinhas</th></tr>' +
+      PG.TREASURE_ARENAS.map((c) => { const b = ct.best[c.id]; return '<tr><td>' + esc(c.name) + '</td><td>' + (b ? pair(b) : '–') + '</td><td class="n">' + (b ? b.score : '–') + '</td><td class="n">' + (b ? paws(b.stars) : '') + '</td></tr>'; }).join('') + '</table></div>';
+    h += '<h3 style="font:20px \'Lilita One\',sans-serif;margin:18px 0 8px">Últimas partidas juntos</h3><div class="scroll"><table><tr><th>Quando</th><th>Modo</th><th>Dupla</th><th class="n">Resultado</th></tr>' + ct.all.slice(0, 12).map((r) => {
+      const lv = PG.levelFor(r.mode, r.lvl);
+      const res = r.mode === 'agility' ? (r.fin ? PG.fmtTime(r.time) : 'não terminou') : r.score + ' pts';
+      return '<tr><td>' + esc(fmtDate(r.at)) + '</td><td>' + (r.mode === 'agility' ? 'Agility' : 'Tesouro') + (lv ? ' · ' + esc(lv.name) : '') + (r.online ? ' · online' : '') + '</td><td>' + pair(r) + '</td><td class="n">' + esc(res) + '</td></tr>';
+    }).join('') + '</table></div>';
+    body.innerHTML = h;
+  }
   function renderRank() {
     $('tabA').classList.toggle('alt', rankTab !== 'a');
     $('tabB').classList.toggle('alt', rankTab !== 'b');
+    $('tabC').classList.toggle('alt', rankTab !== 'c');
     const N = PG.net;
     let st = N.mode === 'p2p' ? 'Ranking deste aparelho. Sempre que vocês dois entram juntos numa sala online, os recordes de um passam pro outro.' : N.status === 'online' ? (N.slow && !N.loaded ? 'Conectando ao ranking online...' : 'Ranking online: todo mundo que joga por este link vê os mesmos recordes.') : N.status === 'checking' ? 'Conectando ao ranking online...' : 'Ranking deste aparelho: o online não está disponível aqui agora.';
     if (N.writeFail) st += ' Seus últimos recordes não subiram para o online; peça ao dono do jogo pra te convidar como Editor.';
@@ -659,6 +800,8 @@
         return '<tr><td>' + esc(l.id + ' ' + l.name) + '</td>' + vals.map((v) => '<td class="n' + (v && v === mx && top.length > 1 ? ' lead' : '') + '">' + (v || '–') + '</td>').join('') + '</tr>';
       }).join('') + '</table></div>';
       body.innerHTML = h;
+    } else if (rankTab === 'c') {
+      renderCoopRank(body);
     } else {
       const mt = N.matchTable();
       if (!mt.total) { body.innerHTML = '<div class="empty">Nenhuma partida de 2 jogadores ainda. Chame sua dupla pra uma corrida!</div>'; return; }
@@ -690,6 +833,8 @@
       const patch = { p: p.snapshot(), sc: p.score, bo: p.bones, st: G.myDone ? 'done' : G.state === 'count' ? 'count' : 'play', mid: s.mid };
       if (G.myDone) { patch.tm = G.myDone.tm; patch.fin = !!G.myDone.fin; }
       if (s.mode === 'hunt') patch.got = p.got.slice(-60);
+      if (G.world.versus) { patch.gn = p.growlN || 0; patch.gp = p.growlAt || null; }
+      if (G.world.coop) patch.co = G.world.coop.payload();
       this.o.set(patch);
     },
     leave() { if (this.o) { this.o.leave(); this.o = null; } this.lastMid = ''; },
@@ -716,6 +861,7 @@
     renderOnlineStart();
   };
   $('onBack').addEventListener('click', () => { PG.audio.play('click'); ON.leave(); show('duo'); });
+  $('onMode').addEventListener('click', () => { PG.audio.play('click'); show('duo'); });
   $('onCreate').addEventListener('click', async () => {
     PG.audio.unlock(); PG.audio.play('click');
     const code = PG.Online.code();
@@ -749,10 +895,10 @@
     renderLobby();
   }
   function lobbyChoice() {
-    return { mode: duo.mode, lvl: duo.mode === 'hunt' ? duo.arena : duo.lvl };
+    return { mode: duo.mode, lvl: duo.sel[duo.mode] };
   }
   function lvlName(mode, id) {
-    const l = mode === 'hunt' ? PG.HUNT_ARENAS.find((a) => a.id === id) : PG.levelById(id);
+    const l = PG.levelFor(mode, id);
     return l ? l.name : '';
   }
   function renderLobby() {
@@ -766,13 +912,15 @@
     $('onPlayers').innerHTML = me + other;
     const ch = lobbyChoice();
     if (o.role === 'host') {
-      $('onInfo').textContent = (ch.mode === 'hunt' ? 'Caça aos Ossos' : 'Corrida') + ' · ' + lvlName(ch.mode, ch.lvl) + '. Pra trocar, volte e escolha outro modo ou fase.';
+      $('onInfo').textContent = PG.MODE_NAMES[ch.mode] + ' · ' + lvlName(ch.mode, ch.lvl) + (isCoop(ch.mode) ? ' (vocês jogam juntos).' : ' (um contra o outro).');
       $('onGo').style.display = '';
+      $('onMode').style.display = '';
       $('onGo').disabled = !rp || rp.st !== 'lobby';
       if (rp && rp.st !== 'lobby') $('onInfo').textContent = 'Esperando ' + (PG.cleanNick(rp.nick) || 'a dupla') + ' voltar pra sala...';
     } else {
-      $('onInfo').textContent = rp ? 'Esperando ' + (PG.cleanNick(rp.nick) || 'a dupla') + ' começar a partida...' : 'Procurando quem criou a sala...';
+      $('onInfo').textContent = rp ? 'Esperando ' + (PG.cleanNick(rp.nick) || 'a dupla') + ' escolher o modo e começar...' : 'Procurando quem criou a sala...';
       $('onGo').style.display = 'none';
+      $('onMode').style.display = 'none';
     }
   }
   $('onGo').addEventListener('click', () => {
@@ -785,7 +933,7 @@
     const mid = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const seed = Math.floor(Math.random() * 1e9);
     ON.lastMid = mid;
-    o.set({ st: 'count', mid, mode: ch.mode, lvl: ch.lvl, seed, tm: 0, fin: false, sc: 0, bo: 0, got: [], p: null, at: Date.now() });
+    o.set({ st: 'count', mid, mode: ch.mode, lvl: ch.lvl, seed, tm: 0, fin: false, sc: 0, bo: 0, got: [], p: null, gn: 0, gp: null, co: null, at: Date.now() });
     startOnline({ mid, mode: ch.mode, lvl: ch.lvl, seed, role: 'host', rival: r.presence });
   });
   function startOnline(o) {
@@ -798,11 +946,12 @@
     const r = o.rival();
     if (G.screen === 'online' && o.role === 'guest' && r && (r.presence.st === 'count' || r.presence.st === 'play') && r.presence.mid && r.presence.mid !== ON.lastMid && r.presence.mode) {
       const hp = r.presence;
-      const ok = hp.mode === 'hunt' ? PG.HUNT_ARENAS.some((a) => a.id === hp.lvl) : !!PG.levelById(hp.lvl);
+      const mode = PG.MODE_NAMES[hp.mode] ? hp.mode : 'race';
+      const ok = !!PG.levelFor(mode, String(hp.lvl));
       if (ok) {
         ON.lastMid = hp.mid;
-        o.set({ st: 'count', mid: hp.mid, tm: 0, fin: false, sc: 0, bo: 0, got: [], p: null });
-        startOnline({ mid: hp.mid, mode: hp.mode === 'hunt' ? 'hunt' : 'race', lvl: hp.lvl, seed: (+hp.seed) | 0, role: 'guest', rival: hp });
+        o.set({ st: 'count', mid: hp.mid, tm: 0, fin: false, sc: 0, bo: 0, got: [], p: null, gn: 0, gp: null, co: null });
+        startOnline({ mid: hp.mid, mode, lvl: String(hp.lvl), seed: (+hp.seed) | 0, role: 'guest', rival: hp });
         return;
       }
     }
@@ -817,13 +966,32 @@
         w.takenIds = w.takenIds || new Set();
         rp.got.forEach((id) => { if (typeof id === 'number' && !w.takenIds.has(id)) { w.takenIds.add(id); w.removeBoneById(id); } });
       }
+      if (G.world.coop && rp.co) G.world.coop.mergeRemote(rp.co);
+      // rosnado que veio da dupla: se você estava pertinho de onde ela rosnou, é empurrado
+      if (G.world.versus) {
+        const gn = +rp.gn || 0;
+        if (gn > G.lastGn) {
+          G.lastGn = gn;
+          const me = G.world.players[0];
+          if (Array.isArray(rp.gp) && !me.dead && G.state === 'play') {
+            const gx = +rp.gp[0] || 0, gz = +rp.gp[1] || 0;
+            if (Math.hypot(me.x - gx, me.z - gz) < 2.6) me.scareBy({ x: gx, z: gz });
+          }
+        }
+      }
       if (rp.st === 'done' && !G.rivalDone) {
         G.rivalDone = { tm: +rp.tm || 9999, sc: +rp.sc || 0, bo: +rp.bo || 0, fin: !!rp.fin };
         if (s.mode === 'race' && !G.myDone && rp.fin) toast(PG.cleanNick(rp.nick) + ' chegou na casinha!', 2600);
+        if (s.mode === 'agility' && !G.myDone && rp.fin) toast(PG.cleanNick(rp.nick) + ' chegou! Agora falta você!', 2600);
       }
+      if (G.rivalDone && rp.st === 'done') { G.rivalDone.sc = +rp.sc || 0; }
     } else if (G.state === 'play') {
       G.rivalLeftT += dt;
-      if (G.rivalLeftT > 6 && !G.rivalDone) { G.rivalDone = { tm: 9999, sc: 0, bo: 0, fin: false, left: true }; toast('Sua dupla saiu da partida.'); }
+      if (G.rivalLeftT > 6 && !G.rivalDone) {
+        G.rivalDone = { tm: 9999, sc: 0, bo: 0, fin: false, left: true };
+        toast('Sua dupla saiu da partida.');
+        if (G.world.coop && !G.myDone) { const p = G.world.players[0]; G.myDone = { tm: +p.time.toFixed(2), sc: p.score, bo: p.bones, fin: p.finished }; G.waitT = 0; }
+      }
     }
     if (G.myDone && G.waitT != null) G.waitT -= dt;
     if (G.myDone && !G.ended && (G.rivalDone || G.waitT <= 0)) {
@@ -833,6 +1001,7 @@
     }
   }
   function onlineResult() {
+    if (G.world && G.world.coop) { coopResult(true); return; }
     const s = G.session, me = G.myDone, rv = G.rivalDone, p = G.world.players[0];
     const myNick = nick1(), rvNick = s.rivalNick;
     let iWin = null;
@@ -891,6 +1060,7 @@
           w.players.forEach((p) => { p.frozen = false; p.time = 0; });
           w.clockOn = true;
           if (G.session.mode === 'hunt') w.huntRunning = true;
+          if (w.coop) w.coop.start();
           if (G.session.kind === 'online') ON.push(true);
         }
       }
@@ -901,15 +1071,17 @@
         if (i === 0) input.slots.forEach((sl) => { sl.jumpP = false; sl.barkP = false; });
       }
       w.players.forEach((p) => p.rig.update(dt));
-      if (G.state === 'play' && G.session.mode === 'hunt') {
+      if (G.state === 'play' && G.timed) {
         G.huntT -= dt;
         if (G.huntT <= 0) {
           G.huntT = 0;
           w.huntRunning = false;
-          w.players.forEach((p) => { p.frozen = true; });
+          if (w.coop) w.coop.running = false;
+          w.players.forEach((p) => { p.frozen = true; p.action = null; });
           PG.audio.play('win');
+          if (w.coop) toast('Acabou o tempo!', 1800);
           if (G.session.kind === 'duo') { G.state = 'finishing'; G.finishT = 1.6; }
-          else if (!G.myDone) { const p = w.players[0]; G.myDone = { tm: 90, sc: p.score, bo: p.bones, fin: true }; G.waitT = 12; ON.push(true); G.state = 'finishing'; G.finishT = 999; }
+          else if (!G.myDone) { const p = w.players[0]; G.myDone = { tm: G.session.mode === 'treasure' ? 120 : 90, sc: p.score, bo: p.bones, fin: true }; G.waitT = 12; ON.push(true); G.state = 'finishing'; G.finishT = 999; }
         }
       }
       if (G.state === 'finishing') {
@@ -922,10 +1094,11 @@
       w.players.forEach((p, i) => {
         const kind = p.ctx ? p.ctx.kind : '';
         if (PG.isTouch) touchUI.setAction(i, kind);
-        if (kind && !G.ctxTip[kind]) {
-          G.ctxTip[kind] = true;
-          const n = PG.store.get('tipc.' + kind, 0);
-          if (n < 3) { PG.store.set('tipc.' + kind, n + 1); showTipText(tipText(kind)); }
+        const tk = kind === 'dig' && p.ctx.t.big ? 'bigdig' : kind;
+        if (tk && !G.ctxTip[tk]) {
+          G.ctxTip[tk] = true;
+          const n = PG.store.get('tipc.' + tk, 0);
+          if (n < 3) { PG.store.set('tipc.' + tk, n + 1); showTipText(tipText(tk)); }
         }
       });
       updateHUD();

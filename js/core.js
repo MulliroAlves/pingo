@@ -256,9 +256,11 @@
       const a = this.acts[slot];
       if (!a || a.mode === mode) return;
       a.mode = mode;
-      a.span.textContent = mode === 'pee' ? 'XIXI' : mode === 'dig' ? 'CAVAR' : 'LATIR';
+      a.span.textContent = { pee: 'XIXI', dig: 'CAVAR', growl: 'ROSNAR', bite: 'MORDER' }[mode] || 'LATIR';
       a.el.classList.toggle('pee', mode === 'pee');
       a.el.classList.toggle('dig', mode === 'dig');
+      a.el.classList.toggle('growl', mode === 'growl');
+      a.el.classList.toggle('bite', mode === 'bite');
     }
   }
   PG.TouchUI = TouchUI;

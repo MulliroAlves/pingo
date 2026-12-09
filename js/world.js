@@ -153,6 +153,11 @@
       this.hydrants = []; this.sprinklers = []; this.spawners = []; this.yarns = []; this.crushers = [];
       this.pickups = []; this.tips = L.tips.slice();
       this.digs = []; this.chests = [];
+      this.solids = []; this.ramps = []; this.bowls = [];
+      this.cullList = [];
+      this.coop = null;
+      this.coopMode = !!(PG.COOP_MODES && PG.COOP_MODES[this.mode]);
+      this.versus = this.mode === 'race' || this.mode === 'hunt';
       this.start = { x: 0, y: 0, z: -1 };
       this.start2 = null;
       this.goal = null;
@@ -165,8 +170,11 @@
       this.setupScene();
       this.buildGround();
       this.buildDecor();
+      if (this.coopMode && PG.CoopWorld) this.coop = new PG.CoopWorld(this, this.opts);
       this.spawnEntities();
       this.fx = new FX(this);
+      if (this.coop) this.coop.init(this.opts.seed || 1);
+      if (this.mode === 'race') this.placeBowls();
       if (def.chase && this.mode !== 'hunt') this.makeChaser();
       if (def.boss && PG.makeBoss && this.mode === 'adventure') this.boss = PG.makeBoss(def.boss, this);
       if (this.mode === 'hunt') this.setupHunt(this.opts.seed || 1);
@@ -308,6 +316,10 @@
           } else if (th.edge === 'rail') {
             if (r % 2 === 0) m.box(0x2b2d33, x, h + 0.3, z, 0.06, 0.6, 0.06);
             m.box(r % 2 ? 0xffc83d : 0x1f1f24, x, h + 0.55, z, 0.07, 0.07, 1);
+          } else if (th.edge === 'rope') {
+            if (r % 2 === 0) { m.box(0xffffff, x, h + 0.3, z, 0.08, 0.6, 0.08); m.sph(0xe63946, x, h + 0.62, z, 0.06); }
+            m.box(r % 2 ? 0xe63946 : 0xffffff, x, h + 0.5, z, 0.035, 0.035, 1);
+            m.cone([0xffc83d, 0x22b8c8, 0xe63946, 0x7cc84c][r % 4], x, h + 0.4, z + 0.25, 0.09, 0.16, Math.PI, 0, 0, 'cone4');
           }
         }
       }
@@ -316,7 +328,9 @@
       const decorRows = [];
       for (let r = -10; r < N + 14; r += 3 + Math.floor(rnd() * 3)) decorRows.push(r);
       const sideX = (sd, extra) => sd * (half + 2.4 + extra);
-      if (th.voidKind === 'lava') {
+      if (th.decor === 'agility') {
+        this.agilityDecor(m, rnd);
+      } else if (th.voidKind === 'lava') {
         decorRows.forEach((r, i) => {
           const sd = i % 2 ? 1 : -1, z = -r, pick = Math.floor(rnd() * 4);
           if (pick === 0) D.sofa(m, sideX(sd, 2.2), vy, z, sd > 0 ? -Math.PI / 2 : Math.PI / 2, 1.1, [0x2a9d8f, 0xe76f51, 0x6a4c93][i % 3]);
@@ -400,6 +414,67 @@
       }
     }
 
+    /* cenário do parque de agility: gramado, arquibancadas com torcida, placas e bandeiras */
+    agilityDecor(m, rnd) {
+      const th = this.theme, half = this.half, N = this.N, vy = this.voidY, D = PG.DECOR;
+      const lawn = vy + 0.1;
+      for (const sd of [-1, 1]) m.box(th.cap[1], sd * (half + 18.5), vy - 0.2, -N / 2, 37, 0.6, N + 90);
+      const crowd = [0xe63946, 0xffc83d, 0x22b8c8, 0x7cc84c, 0xf4a261, 0x9b5de5, 0xffffff, 0x2a6fdb];
+      const skin = [0xf1c27d, 0xc68642, 0x8d5524, 0xffdbac, 0xe0ac69];
+      for (let z = 6; z > -N - 14; z -= 15) {
+        for (const sd of [-1, 1]) {
+          const x0 = sd * (half + 6.5);
+          for (let s = 0; s < 3; s++) {
+            const x = x0 + sd * s * 1.3, top = lawn + 0.55 * (s + 1);
+            m.box(0x8a96a8, x, (lawn + top) / 2, z - 6, 1.3, top - lawn, 11.5);
+            m.box(0x2a6fdb, x - sd * 0.62, top - 0.06, z - 6, 0.08, 0.12, 11.5);
+            for (let k = 0; k < 10; k++) {
+              if (rnd() < 0.32) continue;
+              const pz = z - 0.8 - k * 1.05 + (rnd() - 0.5) * 0.3;
+              const c = crowd[Math.floor(rnd() * crowd.length)];
+              m.box(c, x, top + 0.28, pz, 0.36, 0.5, 0.32);
+              m.box(skin[Math.floor(rnd() * skin.length)], x, top + 0.68, pz, 0.26, 0.26, 0.26);
+              if (rnd() < 0.25) m.box(c, x - sd * 0.12, top + 0.92, pz, 0.08, 0.36, 0.08, 0, 0, sd * 0.4);
+            }
+          }
+          m.box(0xffffff, x0 + sd * 1.3, lawn + 3.7, z - 6, 4.4, 0.12, 12, 0, 0, -sd * 0.12);
+          for (const zz of [z - 0.4, z - 11.6]) m.box(0xd9dde6, x0 + sd * 3.1, lawn + 1.85, zz, 0.12, 3.7, 0.12);
+          m.box(0xffffff, sd * (half + 4.6), lawn + 2.6, z - 13.5, 0.1, 5.2, 0.1);
+          m.box(crowd[(Math.abs(z) / 15 + (sd > 0 ? 3 : 0)) % 8 | 0], sd * (half + 4.6) - sd * 0.55, lawn + 4.8, z - 13.5, 1.0, 0.6, 0.04);
+        }
+      }
+      const words = ['AGILITY', 'VAI, DUPLA!', 'AU AU!', 'COPA PINGO', 'JUNTOS!'];
+      let wi = 0;
+      for (let z = 2, i = 0; z > -N - 8; z -= 8, i++) {
+        for (const sd of [-1, 1]) {
+          const bx = sd * (half + 1.9);
+          m.box([0x2a6fdb, 0xe63946, 0xffc83d, 0x22b8c8][(i + (sd > 0 ? 1 : 0)) % 4], bx, lawn + 0.42, z, 0.12, 0.84, 3.6);
+          if ((i + (sd > 0 ? 1 : 0)) % 3 === 0) {
+            const tex = PG.textTex(words[wi++ % words.length], '#ffffff');
+            const pl = new T.Mesh(new T.PlaneGeometry(0.62 * tex.userData.aspect, 0.62), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+            pl.position.set(bx - sd * 0.08, lawn + 0.44, z);
+            pl.rotation.y = sd > 0 ? -Math.PI / 2 : Math.PI / 2;
+            this.scene.add(pl);
+            this.cullList.push({ o: pl, z0: z + 1, z1: z - 1 });
+          }
+        }
+      }
+      for (let z = 0; z > -N - 24; z -= 8) for (const sd of [-1, 1]) D.tree(m, sd * (half + 18 + rnd() * 9), lawn, z - rnd() * 4, 1.2 + rnd() * 0.6);
+      if (th.night) {
+        const lm = new PG.Merge();
+        for (let z = -4; z > -N - 10; z -= 26) {
+          for (const sd of [-1, 1]) {
+            const x = sd * (half + 15);
+            m.box(0x6d7083, x, lawn + 5, z, 0.3, 10, 0.3);
+            m.box(0x3a3d4a, x - sd * 0.4, lawn + 10, z, 0.4, 1.4, 2.6);
+            for (let a = 0; a < 3; a++) for (let b = 0; b < 2; b++) lm.box(0xfffbe0, x - sd * 0.62, lawn + 9.6 + b * 0.7, z - 0.8 + a * 0.8, 0.05, 0.5, 0.6);
+          }
+        }
+        const lmesh = lm.mesh(PG.MAT.vcGlow);
+        this.scene.add(lmesh);
+      }
+    }
+
     spawnEntities() {
       const th = this.theme;
       const boxSpecs = [];
@@ -425,7 +500,9 @@
           case 'C': this.makeCrusher(x, top, z); break;
           case 'q': this.makeSprinkler(x, top, z); break;
           case 'y': this.makeSpawner(x, top, z); break;
-          default: this.makeEnemy(e.ch, x, top, z);
+          default:
+            if (this.coop && this.coop.spawn(e.ch, x, top, z, e)) break;
+            this.makeEnemy(e.ch, x, top, z);
         }
       }
       // caixas (instanciadas por tipo)
@@ -482,11 +559,59 @@
     }
 
     makeGoal(x, y, z) {
+      if (this.mode === 'agility') {
+        const a = PG.makeFinishArch();
+        a.position.set(0, y, z - 0.2);
+        this.scene.add(a);
+        this.goal = { x: 0, y, z, mesh: a, wide: true };
+        return;
+      }
       const g = PG.makeGoal();
       g.position.set(x, y, z - 0.6);
       g.rotation.y = Math.PI;
       this.scene.add(g);
       this.goal = { x, y, z, mesh: g };
+    }
+    /* potes de ração turbo da corrida: um a cada ~14 fileiras, alternando os lados */
+    placeBowls() {
+      const used = new Set(this.L.ents.map((e) => e.r * 100 + e.c));
+      let side = 0;
+      for (let r = 12; r < this.N - 10; r += 14) {
+        const order = side++ % 2 ? [5, 4, 1, 2, 3] : [1, 2, 5, 4, 3];
+        for (const c of order) {
+          const h = this.topAt(c, r), k = this.K[r * this.W + c];
+          if (h <= VOID || h >= WALL || k || used.has(r * 100 + c) || this.topAt(c, r - 1) !== h || this.topAt(c, r + 1) !== h) continue;
+          const x = this.colX(c), z = -r;
+          const m = PG.makeBowl();
+          m.position.set(x, h, z);
+          this.scene.add(m);
+          this.bowls.push({ x, y: h, z, mesh: m, full: true, t: 0 });
+          break;
+        }
+      }
+    }
+    updateBowls(dt) {
+      for (const b of this.bowls) {
+        const u = b.mesh.userData;
+        if (!b.full) {
+          b.t -= dt;
+          if (b.t <= 0) { b.full = true; u.kib.visible = true; u.glow.visible = true; this.fx.emit('spark', b.x, b.y + 0.3, b.z, 6, { ball: true, colors: [0xffb347, 0xfff3c4], speed: 1.2, up: 2, size: 0.06, g: 2, life: 0.5 }); }
+          continue;
+        }
+        u.glow.material.opacity = 0.18 + Math.sin(this.t * 5 + b.z) * 0.08;
+        for (const p of this.players) {
+          if (p.dead || p.finished) continue;
+          if (Math.abs(p.x - b.x) < 0.62 && Math.abs(p.z - b.z) < 0.62 && p.y < b.y + 0.9 && p.y > b.y - 0.4) {
+            b.full = false; b.t = 7;
+            u.kib.visible = false; u.glow.visible = false;
+            p.boost(3.2);
+            if (this.onBoost && p.slot === 0) this.onBoost(p);
+            this.fx.emit('kibble', b.x, b.y + 0.25, b.z, 10, { colors: [0x9a5a2a, 0xc8843a], speed: 2.4, up: 4, size: 0.07, life: 0.6 });
+            this.fx.text('RAÇÃO TURBO!', b.x, b.y + 1.3, b.z, '#ffb347', true);
+            break;
+          }
+        }
+      }
     }
     makeTramp(x, y, z) {
       const m = PG.makeTrampoline();
@@ -528,6 +653,8 @@
     }
     finishAction(p, ac) {
       if (ac.kind === 'pee') { if (!ac.target.by[p.slot]) this.markHydrant(ac.target, p, true); return; }
+      if (ac.kind === 'bite') return;
+      if (ac.target.coop) { if (this.coop) this.coop.onDig(p, ac.target); return; }
       const d = ac.target;
       if (d.done) return;
       d.done = true;
@@ -630,6 +757,7 @@
       }
       for (const p of this.platforms) if (p.x + p.hx > x0 && p.x - p.hx < x1 && p.z + p.hz > z0 && p.z - p.hz < z1) { CT[n] = p.y; CB[n] = p.y - p.th; CO[n] = p; n++; }
       for (const k of this.crushers) if (k.x + k.hx > x0 && k.x - k.hx < x1 && k.z + k.hz > z0 && k.z - k.hz < z1) { CT[n] = k.y + 0.8; CB[n] = k.y; CO[n] = k; n++; }
+      for (const s of this.solids) if (!s.off && s.x + s.hx > x0 && s.x - s.hx < x1 && s.z + s.hz > z0 && s.z - s.hz < z1 && n < 90) { CT[n] = s.top; CB[n] = s.bot; CO[n] = s; n++; }
       for (const t of this.tramps) if (t.x + 0.42 > x0 && t.x - 0.42 < x1 && t.z + 0.42 > z0 && t.z - 0.42 < z1) { CT[n] = t.y + 0.3; CB[n] = t.y; CO[n] = t; n++; }
       for (const cr of this.crumbles) if (cr.state < 3 && cr.x + 0.5 > x0 && cr.x - 0.5 < x1 && cr.z + 0.5 > z0 && cr.z - 0.5 < z1) { CT[n] = cr.h; CB[n] = cr.h - 0.7; CO[n] = cr; n++; }
       if (this.boss && this.boss.solid) {
@@ -645,16 +773,37 @@
         if (o && o.isTramp) continue;
         if (this._ct[i] > yLo && this._cb[i] < yHi) return true;
       }
+      // rampas (agility): só bloqueiam quando são altas demais pra subir andando
+      for (const r of this.ramps) {
+        const top = this.rampMax(r, x - hx, x + hx, z - hz, z + hz);
+        if (top > yLo + 0.32 && r.bot < yHi) return true;
+      }
       return false;
     }
-    support(x, z, hx, hz, maxTop) {
+    support(x, z, hx, hz, maxTop, rampTol) {
       this._gather(x - hx, x + hx, z - hz, z + hz);
       let best = -Infinity, obj = null;
       for (let i = 0; i < this._n; i++) {
         const t = this._ct[i];
         if (t <= maxTop && t > best) { best = t; obj = this._co[i]; }
       }
+      for (const r of this.ramps) {
+        if (r.off || r.x + r.hw <= x - hx || r.x - r.hw >= x + hx || z + hz < r.z1 || z - hz > r.z0) continue;
+        const t = this.rampAt(r, z);
+        if (t <= maxTop + (rampTol || 0) && t > best) { best = t; obj = r; }
+      }
       return { top: best, obj };
+    }
+    // altura da prancha no ponto z (preso às pontas) e a maior altura dentro de uma caixa
+    rampAt(r, z) {
+      const f = PG.clamp((r.z0 - z) / (r.z0 - r.z1), 0, 1);
+      return r.h0 + (r.h1 - r.h0) * f;
+    }
+    rampMax(r, x0, x1, z0, z1) {
+      if (r.off || r.x + r.hw <= x0 || r.x - r.hw >= x1) return -Infinity;
+      const za = Math.max(z0, r.z1), zb = Math.min(z1, r.z0);
+      if (za > zb) return -Infinity;
+      return Math.max(this.rampAt(r, za), this.rampAt(r, zb));
     }
     ceiling(x, z, hx, hz, yFrom, yTo) {
       this._gather(x - hx, x + hx, z - hz, z + hz);
@@ -760,8 +909,25 @@
       }
       for (const b of this.boxRows.get(this.rowOf(p.z) - 1) || []) if (b.alive && hit(b.x, b.y + 0.2, b.z)) this.breakBox(b, p);
       for (const y of this.yarns) if (y.alive && hit(y.x, y.y, y.z)) this.killYarn(y, p);
-      for (const o of this.players) if (o !== p && !o.dead && hit(o.x, o.y, o.z)) o.stunBy(p);
+      if (!this.coopMode) for (const o of this.players) if (o !== p && !o.dead && hit(o.x, o.y, o.z)) o.stunBy(p);
+      if (this.coop) this.coop.onBark(p, hit);
       if (this.boss && this.boss.onBark) this.boss.onBark(p, hit);
+    }
+    /* rosnado (modos contra): empurra a dupla pra longe */
+    growl(p) {
+      this.fx.ring(p.x, p.y + 0.08, p.z, { flat: true, s0: 0.3, s1: 2.3, life: 0.4, color: 0xff7a3d });
+      this.fx.ring(p.x, p.y + 0.5, p.z, { ry: p.ry, s0: 0.2, s1: 1.4, life: 0.3, color: 0xffb08a });
+      this.fx.text('GRRR!', p.x, p.y + 1.35, p.z, '#ff9a5c', true);
+      for (const o of this.players) {
+        if (o === p || o.dead || o.finished) continue;
+        if (Math.hypot(o.x - p.x, o.z - p.z) < 2.1 && Math.abs(o.y - p.y) < 1.5) o.scareBy(p);
+      }
+      if (this.ghosts.length) { p.growlN = (p.growlN || 0) + 1; p.growlAt = [+p.x.toFixed(2), +p.z.toFixed(2)]; }
+    }
+    rivalOf(p) {
+      for (const o of this.players) if (o !== p && !o.dead) return o;
+      const g = this.ghosts[0], gp = g && g.pos();
+      return gp && gp.an !== 3 ? gp : null;
     }
     pound(p) {
       this.fx.ring(p.x, p.y + 0.06, p.z, { flat: true, s0: 0.3, s1: 1.7, life: 0.3, color: 0xffffff });
@@ -772,7 +938,7 @@
       for (const e of this.enemies) if (e.alive && !e.dying && !e.inv && Math.hypot(e.x - p.x, e.z - p.z) < R && Math.abs(e.y - p.y) < 1) this.killEnemy(e, p);
       for (const b of this.boxes) if (b.alive && Math.hypot(b.x - p.x, b.z - p.z) < R && b.y < p.y + 0.5 && b.y > p.y - 0.9) this.breakBox(b, p);
       for (const y of this.yarns) if (y.alive && Math.hypot(y.x - p.x, y.z - p.z) < R) this.killYarn(y, p);
-      for (const o of this.players) if (o !== p && !o.dead && Math.hypot(o.x - p.x, o.z - p.z) < R) o.stunBy(p);
+      if (!this.coopMode) for (const o of this.players) if (o !== p && !o.dead && Math.hypot(o.x - p.x, o.z - p.z) < R) o.stunBy(p);
       if (this.boss && this.boss.onPound) this.boss.onPound(p);
     }
     killYarn(y, p) {
@@ -916,6 +1082,9 @@
       this.updatePickups(dt);
       for (const p of this.players) p.update(dt);
       this.contacts(dt);
+      if (this.coop) this.coop.update(dt);
+      if (this.bowls.length) this.updateBowls(dt);
+      if (this.cullList.length) this.cullFar();
       if (this.chaser) this.updateChaser(dt);
       if (this.boss) this.boss.update(dt);
       for (const c of this.chests) {
@@ -933,6 +1102,16 @@
       for (const g of this.ghosts) g.update(dt);
       this.fx.update(dt);
       if (this.mode === 'hunt') this.updateHunt(dt);
+    }
+    // esconde o que está longe demais (já sumiu na neblina): menos coisas pra desenhar no celular
+    cullFar() {
+      const ps = this.players;
+      if (!ps.length) return;
+      for (const c of this.cullList) {
+        let on = false;
+        for (const p of ps) if (c.z1 < p.z + 9 && c.z0 > p.z - 58) { on = true; break; }
+        if (c.o.visible !== on) c.o.visible = on;
+      }
     }
     updateHunt(dt) {
       if (!this.huntRunning) return;
@@ -1052,6 +1231,7 @@
     contacts() {
       for (const h of this.hydrants) h.prompt.visible = false;
       for (const d of this.digs) d.prompt.visible = false;
+      if (this.coop) this.coop.hidePrompts();
       for (const p of this.players) {
         if (p.dead || p.finished) { p.ctx = null; continue; }
         // ossos
@@ -1090,16 +1270,22 @@
           if (d.done || p.action) continue;
           if (Math.hypot(d.x - p.x, d.z - p.z) < 1.1 && Math.abs(d.y - p.y) < 0.6) p.ctx = { kind: 'dig', t: d };
         }
+        if (this.coop && !p.action) this.coop.contexts(p);
+        // rosnar: nos modos contra, quando a dupla está pertinho
+        if (this.versus && !p.action && p.growlCd <= 0 && p.stunT <= 0) {
+          const rv = this.rivalOf(p);
+          if (rv && Math.hypot(rv.x - p.x, rv.z - p.z) < 1.8 && Math.abs(rv.y - p.y) < 1.3) p.ctx = { kind: 'growl', t: rv };
+        }
         // chegada
-        if (this.goal && Math.abs(p.z - (this.goal.z - 0.2)) < 0.9 && Math.abs(p.x - this.goal.x) < 1.3) p.finish();
+        if (this.goal && Math.abs(p.z - (this.goal.z - 0.2)) < 0.9 && Math.abs(p.x - this.goal.x) < (this.goal.wide ? 3.6 : 1.3)) p.finish();
         // dicas
-        if (p.slot === 0 && this.tips.length && this.mode === 'adventure') {
+        if (p.slot === 0 && this.tips.length && (this.mode === 'adventure' || this.mode === 'agility')) {
           const r = this.rowOf(p.z);
           while (this.tips.length && this.tips[0].r <= r) { const tp = this.tips.shift(); if (this.onTip) this.onTip(tp.key); }
         }
         // queda
         if (!p.dead && p.y < this.killY) p.die(this.liquid ? 'liquid' : 'fall');
-        if (p.ctx) { const pr = p.ctx.t.prompt; pr.visible = true; pr.position.y = p.ctx.t.y + (p.ctx.kind === 'pee' ? 1.35 : 1.0) + Math.sin(this.t * 6) * 0.06; }
+        if (p.ctx && p.ctx.t.prompt) { const pr = p.ctx.t.prompt; pr.visible = true; pr.position.y = p.ctx.t.y + (p.ctx.t.promptY || (p.ctx.kind === 'pee' ? 1.35 : 1.0)) + Math.sin(this.t * 6) * 0.06; }
       }
       for (const d of this.digs) {
         if (d.done) continue;

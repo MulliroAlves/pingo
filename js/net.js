@@ -45,6 +45,10 @@
         N.matches = snap.docs.map((d) => d.data() || {});
         N.emit();
       }, (err) => { N.matchErr = err && err.code; N.emit(); });
+      N.db.collection('coop').orderBy('at', 'desc').limit(400).onSnapshot((snap) => {
+        N.coop = snap.docs.map((d) => d.data() || {});
+        N.emit();
+      }, (err) => { N.coopErr = err && err.code; N.emit(); });
     } catch (e) { N.status = 'local'; N.emit(); }
   };
 
@@ -151,9 +155,48 @@
     return { pairs: pl, players: Array.from(players.values()).sort((a, b) => b.wins - a.wins), total: all.length };
   };
 
+  /* ---------- partidas dos modos juntos (a dupla contra o relógio) ---------- */
+  N.coop = [];
+  const coopOk = (r) => r && typeof r.id === 'string' && (r.mode === 'agility' || r.mode === 'treasure') && PG.levelFor(r.mode, String(r.lvl)) &&
+    r.a && r.b && typeof r.a.nick === 'string' && typeof r.b.nick === 'string';
+  const cleanCoop = (r) => ({
+    id: str(r.id, 40), mode: r.mode, lvl: String(r.lvl).slice(0, 12), online: !!r.online, at: num(r.at),
+    a: { nick: str(r.a.nick, 14), coat: PG.COATS[r.a.coat] ? r.a.coat : 'classico' }, b: { nick: str(r.b.nick, 14), coat: PG.COATS[r.b.coat] ? r.b.coat : 'classico' },
+    fin: !!r.fin, time: num(r.time), faults: Math.min(99, num(r.faults)), score: num(r.score), stars: Math.min(3, num(r.stars)), tr: num(r.tr), caught: num(r.caught),
+  });
+  N.pairKey = (a, b) => [PG.nickKey(a), PG.nickKey(b)].sort().join('|');
+  N.saveCoop = async function (r) {
+    const local = PG.store.get('coop', []);
+    if (!local.find((x) => x.id === r.id)) { local.unshift(r); PG.store.set('coop', local.slice(0, 300)); }
+    N.emit();
+    if (!N.db) return false;
+    try { await N.db.collection('coop').doc(r.id).set(r); N.writeFail = false; return true; } catch (e) { N.writeFail = true; N.emit(); return false; }
+  };
+  const coopBetter = (r, cur) => !cur || (r.mode === 'agility' ? (r.fin && (!cur.fin || r.time < cur.time)) : r.score > cur.score);
+  N.coopTable = function () {
+    const seen = new Set(), all = [];
+    const add = (r) => { if (!coopOk(r) || seen.has(r.id)) return; seen.add(r.id); all.push(cleanCoop(r)); };
+    N.coop.forEach(add);
+    PG.store.get('coop', []).forEach(add);
+    all.sort((x, y) => y.at - x.at);
+    const best = {}, pairBest = {};
+    all.forEach((r) => {
+      if (coopBetter(r, best[r.lvl])) best[r.lvl] = r;
+      const k = N.pairKey(r.a.nick, r.b.nick) + '~' + r.lvl;
+      if (coopBetter(r, pairBest[k])) pairBest[k] = r;
+    });
+    return { all, best, pairBest };
+  };
+  N.coopPairBest = function (a, b, lvl, skipId) {
+    const k = N.pairKey(a, b) + '~' + lvl;
+    let out = null;
+    N.coopTable().all.forEach((r) => { if (r.id !== skipId && N.pairKey(r.a.nick, r.b.nick) + '~' + r.lvl === k && coopBetter(r, out)) out = r; });
+    return out;
+  };
+
   /* ---------- ranking levado de um aparelho pro outro (modo sem login) ---------- */
   N.syncPayload = function () {
-    return { scores: PG.store.get('scores', {}), matches: PG.store.get('matches', []).slice(0, 300) };
+    return { scores: PG.store.get('scores', {}), matches: PG.store.get('matches', []).slice(0, 300), coop: PG.store.get('coop', []).slice(0, 300) };
   };
   N.mergeSync = function (d) {
     if (!d || typeof d !== 'object') return;
@@ -180,12 +223,27 @@
         changed = true;
       });
     }
+    const cs = PG.store.get('coop', []);
+    const cids = new Set(cs.map((r) => r && r.id));
+    let cchanged = false;
+    if (Array.isArray(d.coop)) {
+      d.coop.slice(0, 300).forEach((r) => {
+        if (!coopOk(r) || cids.has(r.id)) return;
+        cids.add(r.id);
+        cs.push(cleanCoop(r));
+        cchanged = true;
+      });
+    }
+    if (cchanged) {
+      cs.sort((x, y) => num(y.at) - num(x.at));
+      PG.store.set('coop', cs.slice(0, 300));
+    }
     if (changed) {
       PG.store.set('scores', local);
       ms.sort((x, y) => num(y.at) - num(x.at));
       PG.store.set('matches', ms.slice(0, 300));
-      N.emit();
     }
+    if (changed || cchanged) N.emit();
   };
 
   /* ---------- sala online direta entre aparelhos (fora do Claude) ---------- */

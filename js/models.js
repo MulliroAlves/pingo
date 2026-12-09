@@ -455,6 +455,21 @@
     u.jaw.rotation.x = bk * 0.65;
     u.head.rotation.x = -bk * 0.25 + (a.air ? -0.1 : 0);
     u.tail.rotation.z = Math.sin(a.t * (run > 0.1 || a.dig > 0 ? 22 : 9)) * 0.55;
+    // rosnado: cabeça baixa, dentes à mostra, orelhas pra trás e o corpo tremendo
+    const gr = a.growl > 0 ? Math.min(1, a.growl * 4) : 0;
+    if (gr > 0) {
+      u.jaw.rotation.x = 0.3 + Math.sin(a.t * 46) * 0.07;
+      u.head.rotation.x = 0.3 * gr;
+      u.body.position.y -= 0.035 * gr;
+      u.body.rotation.z += (Math.random() - 0.5) * 0.07 * gr;
+    }
+    // mordida: boca bem aberta e o corpo vai pra frente
+    const bt = a.bite > 0 ? Math.sin(Math.min(1, a.bite / 0.32) * Math.PI) : 0;
+    if (bt > 0) { u.jaw.rotation.x = bt * 0.95; u.head.rotation.x = -0.12 - bt * 0.22; u.body.position.z = -bt * 0.1; }
+    const back = gr > 0 || a.scared > 0;
+    u.earL.rotation.x = PG.damp(u.earL.rotation.x, back ? 1.0 : 0.05, 14, dt);
+    u.earR.rotation.x = PG.damp(u.earR.rotation.x, back ? 1.0 : 0.05, 14, dt);
+    u.tail.rotation.x = PG.damp(u.tail.rotation.x, a.scared > 0 ? 2.0 : -0.55, 10, dt);
     const lvl = a.collar || 0;
     if (a.fury) {
       u.collarMat.color.copy(_gold);
@@ -742,6 +757,324 @@
     water.visible = false;
     g.add(water);
     g.userData.water = water;
+    return g;
+  };
+
+  /* ---------------- agility em dupla ---------------- */
+  // asas: as cercas baixas dos lados de cada obstáculo, de x0 até a borda da pista
+  function wings(m, x0, z, col) {
+    for (const sx of [-1, 1]) {
+      const a = sx * x0, b = sx * 3.45, cx = (a + b) / 2, w = Math.abs(b - a);
+      m.box(0xffffff, cx, 0.86, z, w, 0.08, 0.08);
+      m.box(0xffffff, cx, 0.12, z, w, 0.06, 0.06);
+      const n = Math.max(2, Math.floor(w / 0.33));
+      for (let k = 0; k < n; k++) m.box(k % 2 ? col : 0xffffff, a + sx * (0.17 + k * (w - 0.2) / n), 0.5, z, 0.18, 0.68, 0.05);
+      m.box(0xffffff, b, 0.45, z, 0.09, 0.9, 0.09);
+      m.box(0xffffff, a, 0.45, z, 0.09, 0.9, 0.09);
+    }
+  }
+  PG.makeHurdle = function () {
+    const g = new T.Group();
+    const m = new Merge();
+    for (const sx of [-1, 1]) {
+      m.box(0xffffff, sx * 1.05, 0.55, 0, 0.1, 1.1, 0.1);
+      for (let i = 0; i < 4; i++) m.box(0x2a6fdb, sx * 1.05, 0.14 + i * 0.27, 0, 0.115, 0.1, 0.115);
+      m.box(0xd9dde6, sx * 1.05, 0.02, 0, 0.36, 0.04, 0.5);
+      m.box(0x1b1320, sx * 0.98, 0.53, 0, 0.05, 0.05, 0.09);
+    }
+    wings(m, 1.12, 0, 0xe63946);
+    g.add(m.mesh());
+    const b = new Merge();
+    for (let i = 0; i < 6; i++) b.cyl(i % 2 ? 0xffffff : 0xe63946, -0.875 + i * 0.35, 0, 0, 0.045, 0.35, 0, 0, Math.PI / 2);
+    const bar = b.mesh();
+    bar.position.y = 0.58;
+    g.add(bar);
+    g.userData = { bar };
+    return g;
+  };
+  PG.makeTire = function () {
+    const g = new T.Group();
+    const m = new Merge();
+    for (const sx of [-1, 1]) {
+      m.box(0xffffff, sx * 0.95, 1.12, 0, 0.1, 2.24, 0.1);
+      m.box(0x22b8c8, sx * 0.95, 1.6, 0, 0.115, 0.12, 0.115);
+      m.box(0x22b8c8, sx * 0.95, 0.6, 0, 0.115, 0.12, 0.115);
+      m.box(0xd9dde6, sx * 0.95, 0.03, 0, 0.3, 0.06, 0.8);
+      m.box(0xb8c0cc, sx * 0.84, 1.1, 0, 0.14, 0.03, 0.03);
+      for (let i = 0; i < 4; i++) m.sph(0xb8c0cc, sx * 0.4, 2.1 - i * 0.13, 0, 0.03, 0.05, 0.03);
+    }
+    m.box(0xffffff, 0, 2.22, 0, 2.0, 0.1, 0.1);
+    m.tor(0x1f1f24, 0, 1.1, 0, 0.62);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; m.box(0xffc83d, Math.cos(a) * 0.62, 1.1 + Math.sin(a) * 0.62, 0, 0.33, 0.08, 0.33, 0, 0, a); }
+    wings(m, 1.02, 0, 0x22b8c8);
+    g.add(m.mesh());
+    return g;
+  };
+  let tunnelTex = null;
+  PG.makeTunnel = function (len) {
+    const g = new T.Group();
+    if (!tunnelTex) {
+      tunnelTex = canvasTex(64, (c, S) => {
+        for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#ffc83d' : '#2a6fdb'; c.fillRect(0, (i * S) / 8, S, S / 8); }
+      });
+      tunnelTex.wrapS = tunnelTex.wrapT = T.RepeatWrapping;
+      tunnelTex.repeat.set(3, Math.max(1, Math.round(len)));
+    }
+    const tube = new T.Mesh(new T.CylinderGeometry(0.58, 0.58, len, 18, 1, true), new T.MeshLambertMaterial({ map: tunnelTex, transparent: true, opacity: 0.5, side: T.DoubleSide, depthWrite: false }));
+    tube.rotation.x = Math.PI / 2;
+    tube.position.set(0, 0.5, -len / 2);
+    tube.renderOrder = 3;
+    g.add(tube);
+    const m = new Merge();
+    m.tor(0x1b4fa8, 0, 0.5, 0, 0.58, 0, 0, 0, 0.5);
+    m.tor(0x1b4fa8, 0, 0.5, -len, 0.58, 0, 0, 0, 0.5);
+    for (let z = 0.5; z < len; z += 1.2) for (const sx of [-1, 1]) m.box(0xc9b07a, sx * 0.66, 0.1, -z, 0.22, 0.2, 0.36);
+    wings(m, 0.7, 0, 0x2a6fdb);
+    g.add(m.mesh());
+    return g;
+  };
+  PG.makeWeave = function (n, sp) {
+    const m = new Merge();
+    m.box(0xd9dde6, 0, 0.02, -((n - 1) * sp) / 2, 0.18, 0.04, (n - 1) * sp + 0.6);
+    for (let i = 0; i < n; i++) {
+      const z = -i * sp;
+      m.cyl(0xffffff, 0, 0.55, z, 0.045, 1.1);
+      for (let k = 0; k < 4; k++) m.cyl(i % 2 ? 0x2a6fdb : 0xe63946, 0, 0.2 + k * 0.27, z, 0.05, 0.1);
+      m.sph(0xffc83d, 0, 1.13, z, 0.065);
+    }
+    return m.mesh();
+  };
+  // prancha inclinada: de (z0, h0) até (z1, h1), com faixa amarela de contato nas pontas no chão
+  function plank(m, z0, h0, z1, h1, W, col, contactStart, contactEnd) {
+    const dz = z0 - z1, dh = h1 - h0, len = Math.hypot(dz, dh), ang = Math.atan2(dh, dz);
+    const zc = (z0 + z1) / 2, yc = (h0 + h1) / 2;
+    m.box(col, 0, yc - 0.045, zc, W, 0.09, len, ang, 0, 0);
+    const dirz = -dz / len, diry = dh / len;
+    const seg = (from, to, c) => { const a = (from + to) / 2; m.box(c, 0, h0 + diry * a - 0.04, z0 + dirz * a, W + 0.01, 0.092, to - from, ang, 0, 0); };
+    if (contactStart) seg(0, Math.min(0.9, len), 0xffc83d);
+    if (contactEnd) seg(Math.max(0, len - 0.9), len, 0xffc83d);
+    for (let a = 0.3; a < len - 0.1; a += 0.32) m.box(0x6a4a2e, 0, h0 + diry * a + 0.005, z0 + dirz * a, W - 0.06, 0.03, 0.035, ang, 0, 0);
+  }
+  PG.plankInto = plank;
+  PG.makeAFrame = function (L, H, W) {
+    const m = new Merge();
+    plank(m, 0, 0, -L, H, W, 0x2a9d8f, true, false);
+    plank(m, -L, H, -2 * L, 0, W, 0x2a9d8f, false, true);
+    for (const sx of [-1, 1]) {
+      m.box(0x8a5a33, sx * (W / 2 - 0.05), H / 2, -L, 0.08, H, 0.08);
+      m.box(0x8a5a33, sx * (W / 2 - 0.05), H * 0.45, -L, 0.06, 0.06, L * 1.1);
+    }
+    m.box(0xe63946, 0, H + 0.02, -L, W + 0.04, 0.06, 0.12);
+    return m.mesh();
+  };
+  PG.makeSeesaw = function (L, W, ph) {
+    const g = new T.Group();
+    const m = new Merge();
+    m.box(0x8a5a33, 0, ph / 2, 0, 0.5, ph, 0.12, 0, 0, 0);
+    m.box(0x6a4a2e, 0, 0.03, 0, 0.8, 0.06, 0.5);
+    m.box(0x6a4a2e, -0.2, ph / 2, 0, 0.08, ph, 0.4, 0, 0, 0.35);
+    m.box(0x6a4a2e, 0.2, ph / 2, 0, 0.08, ph, 0.4, 0, 0, -0.35);
+    m.cyl(0xb8c0cc, 0, ph, 0, 0.06, W + 0.1, 0, 0, Math.PI / 2);
+    g.add(m.mesh());
+    const pg = new T.Group();
+    pg.position.y = ph;
+    const p = new Merge();
+    plank(p, L, 0, -L, 0, W, 0xe76f51, true, true);
+    pg.add(p.mesh());
+    g.add(pg);
+    g.userData = { plank: pg };
+    return g;
+  };
+  PG.makeDogWalk = function (Lr, Lf, H, W) {
+    const m = new Merge();
+    plank(m, 0, 0, -Lr, H, W, 0x457b9d, true, false);
+    plank(m, -Lr, H, -Lr - Lf, H, W, 0x457b9d, false, false);
+    plank(m, -Lr - Lf, H, -2 * Lr - Lf, 0, W, 0x457b9d, false, true);
+    for (const z of [-Lr - 0.15, -Lr - Lf + 0.15]) for (const sx of [-1, 1]) m.box(0x8a5a33, sx * (W / 2 - 0.06), H / 2, z, 0.08, H, 0.08);
+    return m.mesh();
+  };
+  PG.makeTable = function () {
+    const m = new Merge();
+    m.box(0xffffff, 0, 0.4, 0, 1.84, 0.1, 1.84);
+    m.box(0x2a6fdb, 0, 0.41, 0, 1.6, 0.1, 1.6);
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) m.box(0xd9dde6, sx * 0.8, 0.18, sz * 0.8, 0.1, 0.36, 0.1);
+    [[0, 0.12], [-0.13, -0.05], [-0.05, -0.16], [0.05, -0.16], [0.13, -0.05]].forEach(([x, z], i) => m.sph(0xffc83d, x * 2.2, 0.465, z * 2.2, i ? 0.08 : 0.15, 0.01, i ? 0.1 : 0.13));
+    return m.mesh();
+  };
+  PG.makeGate = function () {
+    const g = new T.Group();
+    const m = new Merge();
+    for (const sx of [-1, 1]) {
+      m.box(0x6a4a2e, sx * 3.45, 1.4, 0, 0.22, 2.8, 0.22);
+      m.sph(0xffc83d, sx * 3.45, 2.88, 0, 0.16);
+    }
+    g.add(m.mesh());
+    const door = (sx) => {
+      const pivot = new T.Group();
+      pivot.position.set(sx * 3.4, 0, 0);
+      const d = new Merge();
+      const cx = -sx * 1.7;
+      d.box(0x9a6a40, cx, 0.2, 0, 3.4, 0.14, 0.1);
+      d.box(0x9a6a40, cx, 2.45, 0, 3.4, 0.14, 0.1);
+      for (let i = 0; i < 9; i++) d.box(i % 2 ? 0xc98b52 : 0xb07444, -sx * (0.19 + i * 0.37), 1.3, 0, 0.3, 2.3, 0.08);
+      d.box(0x7a4d2a, cx, 1.3, 0.02, 3.3, 0.12, 0.06, 0, 0, sx * 0.6);
+      pivot.add(d.mesh());
+      g.add(pivot);
+      return pivot;
+    };
+    const L = door(-1), R = door(1);
+    const sign = new T.Sprite(new T.SpriteMaterial({ map: PG.textTex('JUNTOS!', '#ffc83d'), depthWrite: false }));
+    sign.scale.set(0.55 * sign.material.map.userData.aspect, 0.55, 1);
+    sign.position.set(0, 3.0, 0);
+    g.add(sign);
+    g.userData = { L, R, sign };
+    return g;
+  };
+  PG.makePlate = function () {
+    const g = new T.Group();
+    const m = new Merge();
+    m.cyl(0x8a6a2a, 0, 0.02, 0, 0.56, 0.04);
+    g.add(m.mesh());
+    const top = new Merge();
+    top.cyl(0xffc83d, 0, 0, 0, 0.5, 0.06);
+    [[0, 0.1, 0.17, 0.14], [-0.17, -0.07, 0.07, 0.09], [-0.06, -0.18, 0.07, 0.09], [0.06, -0.18, 0.07, 0.09], [0.17, -0.07, 0.07, 0.09]].forEach(([x, z, rx, rz]) => top.sph(0x1b1320, x, 0.03, z, rx, 0.02, rz));
+    const pad = top.mesh();
+    pad.position.y = 0.07;
+    g.add(pad);
+    const glow = new T.Mesh(new T.CylinderGeometry(0.6, 0.6, 1.2, 18, 1, true), new T.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }));
+    glow.position.y = 0.6;
+    g.add(glow);
+    g.userData = { pad, glow };
+    return g;
+  };
+  PG.makeFinishArch = function () {
+    const g = new T.Group();
+    const m = new Merge();
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 8; i++) m.box(i % 2 ? 0x1b1320 : 0xffffff, sx * 3.3, 0.2 + i * 0.4, 0, 0.36, 0.4, 0.36);
+      [0xe63946, 0xffc83d, 0x22b8c8].forEach((c, i) => m.sph(c, sx * 3.3 + (i - 1) * 0.22, 3.55 + (i % 2) * 0.12, 0, 0.2, 0.25, 0.2));
+    }
+    m.box(0xe63946, 0, 3.05, 0, 6.6, 0.72, 0.14);
+    for (let i = 0; i < 16; i++) m.box(i % 2 ? 0x1b1320 : 0xffffff, -3.0 + i * 0.4, 2.62, 0, 0.4, 0.14, 0.16);
+    g.add(m.mesh());
+    const sign = new T.Sprite(new T.SpriteMaterial({ map: PG.textTex('CHEGADA', '#ffc83d'), depthWrite: false }));
+    sign.scale.set(0.62 * sign.material.map.userData.aspect, 0.62, 1);
+    sign.position.set(0, 3.08, 0.12);
+    g.add(sign);
+    const glow = new T.Mesh(new T.PlaneGeometry(6.4, 2.5), new T.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.14, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }));
+    glow.position.y = 1.3;
+    g.add(glow);
+    g.userData.glow = glow;
+    return g;
+  };
+
+  /* ---------------- bichos da caça ao tesouro ---------------- */
+  function loot(m, y, z, s) {
+    m.sph(0xd9b382, 0, y, z, 0.1 * s, 0.11 * s, 0.09 * s);
+    m.cyl(0xb08850, 0, y + 0.1 * s, z, 0.04 * s, 0.05 * s);
+    m.cyl(0xffc83d, 0.06 * s, y + 0.02 * s, z - 0.07 * s, 0.045 * s, 0.012 * s, Math.PI / 2, 0, 0);
+  }
+  PG.makeMole = function (big) {
+    const g = new T.Group();
+    const m = new Merge();
+    const fur = big ? 0x4a3a52 : 0x5b4a5e;
+    m.sph(fur, 0, 0.21, 0, 0.21, 0.22, 0.21);
+    m.sph(0x8a7a8e, 0, 0.17, -0.1, 0.13, 0.15, 0.11);
+    m.sph(0xff8fb0, 0, 0.27, -0.215, 0.05, 0.042, 0.042);
+    m.sph(0x1b1320, -0.065, 0.34, -0.165, 0.022);
+    m.sph(0x1b1320, 0.065, 0.34, -0.165, 0.022);
+    for (const sx of [-1, 1]) {
+      m.sph(0xffc9d6, sx * 0.17, 0.15, -0.13, 0.075, 0.04, 0.065);
+      for (let k = -1; k <= 1; k++) m.box(0xffffff, sx * 0.19 + k * 0.03, 0.13, -0.19, 0.016, 0.016, 0.05);
+    }
+    if (big) {
+      m.sph(0xffc83d, 0, 0.4, 0, 0.17, 0.1, 0.18);
+      m.cyl(0xf2b51c, 0, 0.385, 0, 0.21, 0.02);
+      m.cyl(0xfff3b0, 0, 0.44, -0.16, 0.035, 0.03, Math.PI / 2, 0, 0);
+    }
+    loot(m, 0.33, 0.14, 1);
+    g.add(m.mesh());
+    if (big) g.scale.setScalar(2.1);
+    return g;
+  };
+  PG.makeFrog = function () {
+    const g = new T.Group();
+    const m = new Merge();
+    m.sph(0x4fc24a, 0, 0.15, 0.02, 0.2, 0.14, 0.22);
+    m.sph(0xc8f27a, 0, 0.12, -0.08, 0.15, 0.09, 0.12);
+    for (const sx of [-1, 1]) {
+      m.sph(0x4fc24a, sx * 0.09, 0.28, -0.1, 0.075);
+      m.sph(0xffffff, sx * 0.09, 0.31, -0.13, 0.055);
+      m.sph(0x1b1320, sx * 0.09, 0.32, -0.175, 0.025);
+      m.sph(0x3a9a38, sx * 0.17, 0.08, 0.1, 0.09, 0.06, 0.13);
+      m.sph(0x3a9a38, sx * 0.1, 0.05, -0.16, 0.05, 0.03, 0.06);
+    }
+    m.box(0x2a6a28, 0, 0.165, -0.2, 0.16, 0.012, 0.02);
+    loot(m, 0.29, 0.12, 0.9);
+    g.add(m.mesh());
+    return g;
+  };
+  PG.makeMouse = function () {
+    const g = new T.Group();
+    const m = new Merge();
+    m.sph(0xa7adb8, 0, 0.13, 0.03, 0.13, 0.12, 0.2);
+    m.sph(0xb8bec8, 0, 0.16, -0.17, 0.1, 0.09, 0.11);
+    m.sph(0xff8fb0, 0, 0.15, -0.28, 0.025);
+    for (const sx of [-1, 1]) {
+      m.cyl(0xa7adb8, sx * 0.08, 0.27, -0.15, 0.075, 0.02, Math.PI / 2 - 0.2, 0, sx * 0.25);
+      m.cyl(0xffb8c8, sx * 0.08, 0.27, -0.14, 0.05, 0.022, Math.PI / 2 - 0.2, 0, sx * 0.25);
+      m.sph(0x1b1320, sx * 0.045, 0.19, -0.25, 0.018);
+    }
+    for (let i = 0; i < 5; i++) m.sph(0xe0a8b8, Math.sin(i * 0.9) * 0.05, 0.08 + i * 0.015, 0.22 + i * 0.07, 0.018);
+    loot(m, 0.26, 0.06, 0.8);
+    g.add(m.mesh());
+    return g;
+  };
+  PG.makeBigMound = function () {
+    const g = new T.Group();
+    const m = new Merge();
+    m.sph(0x8a5a33, 0, 0.02, 0, 0.75, 0.32, 0.7, 0, 0, 0, true);
+    m.sph(0x7a4d2a, 0.45, 0.04, 0.3, 0.22, 0.14, 0.2, 0, 0, 0, true);
+    m.sph(0x9a6a40, -0.42, 0.04, -0.3, 0.2, 0.12, 0.2, 0, 0, 0, true);
+    m.box(0xe63946, 0, 0.36, 0, 0.62, 0.03, 0.1, 0, Math.PI / 4, 0);
+    m.box(0xe63946, 0, 0.36, 0, 0.62, 0.03, 0.1, 0, -Math.PI / 4, 0);
+    m.box(0x6a4a2e, 0.72, 0.55, 0.2, 0.06, 1.1, 0.06);
+    m.box(0xc98b52, 0.72, 0.95, 0.2, 0.5, 0.32, 0.05);
+    m.box(0xe63946, 0.72, 0.95, 0.17, 0.3, 0.05, 0.02, 0, 0, 0.7);
+    m.box(0xe63946, 0.72, 0.95, 0.17, 0.3, 0.05, 0.02, 0, 0, -0.7);
+    g.add(m.mesh());
+    const hole = new Merge();
+    hole.cyl(0x2a1a10, 0, 0.012, 0, 0.55, 0.02);
+    hole.sph(0x8a5a33, 0.75, 0.05, 0.2, 0.32, 0.18, 0.28, 0, 0, 0, true);
+    hole.sph(0x8a5a33, -0.7, 0.05, -0.25, 0.28, 0.15, 0.25, 0, 0, 0, true);
+    const hm = hole.mesh();
+    hm.visible = false;
+    g.add(hm);
+    g.userData = { mound: g.children[0], hole: hm };
+    return g;
+  };
+
+  // pote de ração turbo da corrida
+  PG.makeBowl = function () {
+    const g = new T.Group();
+    const m = new Merge();
+    m.cyl(0xe63946, 0, 0.09, 0, 0.32, 0.18, 0, 0, 0, 'cylT');
+    m.cyl(0xb3202d, 0, 0.18, 0, 0.3, 0.02);
+    m.cyl(0x3a1d14, 0, 0.17, 0, 0.26, 0.01);
+    m.tor(0xffffff, 0, 0.13, 0, 0.3, Math.PI / 2, 0, 0, 0.5);
+    g.add(m.mesh());
+    const k = new Merge();
+    const rnd = PG.mulberry(5);
+    for (let i = 0; i < 22; i++) {
+      const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * 0.22;
+      k.sph(i % 3 ? 0x9a5a2a : 0xc8843a, Math.cos(a) * r, 0.2 + (0.22 - r) * 0.5 + rnd() * 0.03, Math.sin(a) * r, 0.045, 0.035, 0.045, 0, 0, 0, true);
+    }
+    const kib = k.mesh();
+    g.add(kib);
+    const glow = new T.Mesh(new T.SphereGeometry(0.42, 12, 10), new T.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.22, depthWrite: false, blending: T.AdditiveBlending }));
+    glow.position.y = 0.25;
+    g.add(glow);
+    g.userData = { kib, glow };
     return g;
   };
 

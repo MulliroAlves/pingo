@@ -689,34 +689,64 @@
   }
   function showTip(key) { if (G.showTips) showTipText(tipText(key)); }
 
-  /* ---------- layout das telas e do toque ---------- */
+  /* ---------- layout das telas e do toque ----------
+     O jogo mede o tamanho de verdade da área de desenho (o canvas ocupa a tela toda) em vez de confiar no
+     aviso de "girou": no iPhone esse aviso chega antes de a medida mudar. A medida é conferida a cada quadro,
+     e HUD e botões ficam em % da tela, então nada fica fora dela mesmo que uma medida venha atrasada. */
+  function viewSize() {
+    const cv = renderer.domElement;
+    return [cv.clientWidth || innerWidth || 1, cv.clientHeight || innerHeight || 1];
+  }
   function layout() {
-    const W = innerWidth, H = innerHeight;
+    const [W, H] = viewSize();
+    G.lw = W; G.lh = H;
     renderer.setSize(W, H, false);
     const n = G.world ? G.world.players.length : 1;
     const sp = $('split');
     if (n === 2) {
       if (W >= H * 0.95) {
         G.vps = [{ x: 0, y: 0, w: Math.floor(W / 2) - 2, h: H }, { x: Math.floor(W / 2) + 2, y: 0, w: W - Math.floor(W / 2) - 2, h: H }];
-        Object.assign(sp.style, { left: (Math.floor(W / 2) - 2) + 'px', top: '0', width: '4px', height: H + 'px', display: 'block' });
+        G.fr = [{ l: 0, t: 0, w: 50, h: 100 }, { l: 50, t: 0, w: 50, h: 100 }];
+        Object.assign(sp.style, { left: 'calc(50% - 2px)', top: '0', width: '4px', height: '100%', display: 'block' });
       } else {
         G.vps = [{ x: 0, y: 0, w: W, h: Math.floor(H / 2) - 2 }, { x: 0, y: Math.floor(H / 2) + 2, w: W, h: H - Math.floor(H / 2) - 2 }];
-        Object.assign(sp.style, { left: '0', top: (Math.floor(H / 2) - 2) + 'px', width: W + 'px', height: '4px', display: 'block' });
+        G.fr = [{ l: 0, t: 0, w: 100, h: 50 }, { l: 0, t: 50, w: 100, h: 50 }];
+        Object.assign(sp.style, { left: '0', top: 'calc(50% - 2px)', width: '100%', height: '4px', display: 'block' });
       }
     } else {
       G.vps = [{ x: 0, y: 0, w: W, h: H }];
+      G.fr = [{ l: 0, t: 0, w: 100, h: 100 }];
       sp.style.display = 'none';
     }
     G.hud.forEach((h, i) => {
-      const v = G.vps[i];
-      if (!v) return;
-      Object.assign(h.v.style, { left: v.x + 'px', top: v.y + 'px', width: v.w + 'px', height: v.h + 'px' });
-      h.row.style.paddingRight = (v.x + v.w >= W - 4 && v.y < 10) ? '58px' : '0';
+      const f = G.fr[i];
+      if (!f) return;
+      Object.assign(h.v.style, { left: f.l + '%', top: f.t + '%', width: f.w + '%', height: f.h + '%' });
+      h.row.style.paddingRight = (f.l + f.w >= 99.5 && f.t < 1) ? '58px' : '0';
     });
-    if (PG.isTouch && G.world && G.screen === 'game') touchUI.layout(G.vps.map((v, i) => Object.assign({ slot: i }, v)));
+    if (PG.isTouch && G.world && G.screen === 'game') touchUI.layout(G.fr.map((f, i) => ({ slot: i, f, pw: G.vps[i].w })));
   }
-  addEventListener('resize', () => { layout(); });
-  addEventListener('orientationchange', () => setTimeout(layout, 250));
+  // zoom de pinça (o Safari do iPhone ignora o "sem zoom" da página): os controles acompanham a parte visível
+  let ovKey = '';
+  function fitOverlay() {
+    const vv = window.visualViewport, ov = $('ov');
+    if (!ov) return;
+    const s = vv ? vv.scale || 1 : 1;
+    const zoomed = vv && (Math.abs(s - 1) > 0.02 || Math.abs(vv.offsetLeft) > 0.5 || Math.abs(vv.offsetTop) > 0.5);
+    const key = zoomed ? [vv.offsetLeft, vv.offsetTop, vv.width, vv.height, s].map((x) => x.toFixed(1)).join() : '';
+    if (key === ovKey) return;
+    ovKey = key;
+    if (!zoomed) { ov.removeAttribute('style'); return; }
+    Object.assign(ov.style, { left: vv.offsetLeft + 'px', top: vv.offsetTop + 'px', right: 'auto', bottom: 'auto', width: vv.width * s + 'px', height: vv.height * s + 'px', transform: 'scale(' + 1 / s + ')', transformOrigin: '0 0' });
+  }
+  const relayout = () => { layout(); fitOverlay(); };
+  addEventListener('resize', relayout);
+  addEventListener('orientationchange', () => [0, 120, 300, 700, 1300].forEach((t) => setTimeout(relayout, t)));
+  if (window.visualViewport) { visualViewport.addEventListener('resize', relayout); visualViewport.addEventListener('scroll', fitOverlay); }
+  // bloqueia o zoom de pinça e o de dois toques no iPhone (no Android o touch-action já bloqueia)
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
+  document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
 
   /* ---------- pausa ---------- */
   function pause() {
@@ -1037,7 +1067,9 @@
     if (!(dt > 0) || dt > 0.25) dt = 1 / 60;
     dt = Math.min(dt, 0.05);
     input.poll();
-    const W = innerWidth, H = innerHeight;
+    { const cv = renderer.domElement; if (cv.clientWidth !== G.lw || cv.clientHeight !== G.lh) layout(); }
+    fitOverlay();
+    const W = G.lw, H = G.lh;
     if (G.world && G.screen !== 'result') {
       if (input.slots[0].pauseP || input.slots[1].pauseP) { if (G.paused) resume(); else pause(); }
     }

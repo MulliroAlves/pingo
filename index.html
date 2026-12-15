@@ -81,6 +81,16 @@ input.txt:focus{outline:3px solid var(--sky);outline-offset:2px}
   .menu .btn.big{grid-column:1/-1;font-size:20px}
   .mini .btn.sm{min-height:36px;padding:6px 11px;font-size:14px;box-shadow:0 3px 0 var(--ink)}
 }
+@media (orientation:landscape) and (max-height:340px){
+  .tbox{gap:5px}
+  .logo{font-size:clamp(34px,13vh,44px);-webkit-text-stroke:3px var(--ink);text-shadow:0 4px 0 var(--ink)}
+  .ribbon{font-size:15px;padding:4px 10px 6px}
+  .hello{display:none}
+  .menu{gap:6px}
+  .menu .btn{min-height:34px;padding:5px 10px;font-size:16px}
+  .menu .btn.big{font-size:18px}
+  .mini .btn.sm{min-height:30px;padding:4px 10px;font-size:13px}
+}
 @media (max-width:700px) and (orientation:portrait){
   #s-title{background:linear-gradient(180deg,rgba(27,19,32,.55) 0%,rgba(27,19,32,0) 30%,rgba(27,19,32,0) 45%,rgba(27,19,32,.8) 78%);justify-content:center}
   .tbox{justify-content:space-between;align-items:center;text-align:center;width:100%}
@@ -141,7 +151,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 #boss{position:fixed;left:50%;transform:translateX(-50%);top:max(56px,calc(env(safe-area-inset-top) + 50px));width:min(420px,70vw);display:none;z-index:6;pointer-events:none;text-align:center;font:18px/1 "Lilita One",sans-serif;color:#fff;-webkit-text-stroke:1px var(--ink)}
 #boss .bar{height:16px;border:3px solid var(--ink);border-radius:10px;background:#3a2a40;margin-top:5px;overflow:hidden}
 #boss .bar i{display:block;height:100%;background:linear-gradient(90deg,#ff5d6c,#ffb36b);transition:width .3s}
-#pauseBtn{position:fixed;top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:7;display:none;width:48px;height:48px;padding:0;border-radius:14px}
+#pauseBtn{position:fixed;top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:7;display:none;width:48px;height:48px;padding:0;border-radius:14px;pointer-events:auto}
+#ov{position:fixed;inset:0;z-index:4;pointer-events:none}
 #touch{position:fixed;inset:0;z-index:4;pointer-events:none}
 .tpad{position:absolute}
 .tzone{position:absolute;left:0;bottom:0;width:56%;height:72%;pointer-events:auto;touch-action:none}
@@ -195,12 +206,14 @@ kbd{font:800 13px Nunito,sans-serif;border:2px solid var(--ink);border-bottom-wi
 <body>
 <canvas id="gl" tabindex="0" aria-label="Jogo Pingo: Fúria de Bolso"></canvas>
 <div id="split"></div>
+<div id="ov">
 <div id="hud"></div>
 <div id="boss"><span id="bossName"></span><div class="bar"><i id="bossHp"></i></div></div>
 <button class="btn alt" id="pauseBtn" aria-label="Pausar"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="#1b1320"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="#1b1320"/></svg></button>
 <div id="touch"></div>
 <div id="tip"></div>
 <div id="count"></div>
+</div>
 <div id="toast"></div>
 
 <section class="screen on" id="s-load"><div class="loading">Acordando o Pingo...</div></section>

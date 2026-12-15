@@ -159,16 +159,26 @@
       this.acts = [];
       this.input.touch.forEach((t) => { t.x = 0; t.y = 0; t.jump = false; t.bark = false; });
     }
+    // cada área de toque é posicionada em % da tela: mesmo que a medida chegue atrasada (iPhone ao girar),
+    // os botões nunca ficam fora da tela. Se só mudou o tamanho, reposiciona sem recriar (não solta o dedo).
     layout(rects) {
-      this.clear();
-      rects.forEach((r) => this._makePad(r));
+      if (this.pads.length !== rects.length) {
+        this.clear();
+        rects.forEach((r) => this._makePad(r));
+      } else rects.forEach((r, i) => this._place(this.pads[i], r));
+    }
+    _place(pad, r) {
+      const f = r.f;
+      Object.assign(pad.wrap.style, { left: f.l + '%', top: f.t + '%', width: f.w + '%', height: f.h + '%' });
+      const small = r.pw < 420;
+      pad.jb.classList.toggle('small', small);
+      pad.bb.classList.toggle('small', small);
     }
     _makePad(r) {
       const slot = r.slot;
       const t = this.input.touch[slot];
       const wrap = document.createElement('div');
       wrap.className = 'tpad';
-      Object.assign(wrap.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
       const zone = document.createElement('div');
       zone.className = 'tzone';
       const base = document.createElement('div');
@@ -182,12 +192,11 @@
       hint.textContent = 'arraste para andar';
       zone.appendChild(hint);
       wrap.appendChild(zone);
-      const small = r.w < 420;
       const jb = document.createElement('div');
-      jb.className = 'tbtn tjump' + (small ? ' small' : '');
+      jb.className = 'tbtn tjump';
       jb.innerHTML = '<span>PULAR</span>';
       const bb = document.createElement('div');
-      bb.className = 'tbtn tbark' + (small ? ' small' : '');
+      bb.className = 'tbtn tbark';
       bb.innerHTML = '<span>LATIR</span>';
       wrap.appendChild(jb);
       wrap.appendChild(bb);
@@ -249,7 +258,9 @@
       };
       btn(jb, 'jump');
       btn(bb, 'bark');
-      this.pads.push(wrap);
+      const pad = { wrap, jb, bb };
+      this.pads.push(pad);
+      this._place(pad, r);
       this.acts[slot] = { el: bb, span: bb.querySelector('span'), mode: '' };
     }
     setAction(slot, mode) {

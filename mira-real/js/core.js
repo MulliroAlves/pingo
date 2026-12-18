@@ -3,7 +3,7 @@ window.MR = window.MR || {};
 (function (MR) {
   'use strict';
 
-  MR.VERSION = '1.0.2';
+  MR.VERSION = '1.0.3';
   MR.$ = (id) => document.getElementById(id);
   MR.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   MR.lerp = (a, b, t) => a + (b - a) * t;

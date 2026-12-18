@@ -6,6 +6,10 @@
 <title>Mira Real · tiroteio em AR</title>
 <meta name="description" content="Tiroteio em realidade aumentada no navegador do celular: Sombras invadem a sua casa no modo solo, e no multijogador até 10 amigos se enfrentam pela câmera.">
 <meta name="theme-color" content="#1534ff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mira Real">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -15,7 +19,7 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/bc-800-italic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=1.0.2">
+<link rel="stylesheet" href="style.css?v=1.0.3">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -181,6 +185,8 @@
     <div id="pBoard" class="board"></div>
     <div class="stack">
       <button id="pResume" class="btn go">CONTINUAR</button>
+      <button id="pCam" class="btn alt off">Ligar a câmera</button>
+      <p id="pCamHint" class="hint"></p>
       <button id="pCenter" class="btn alt">Recentralizar a mira</button>
       <button id="pAll" class="btn alt">Pausa geral (pra todos)</button>
       <div class="toggles">
@@ -257,28 +263,30 @@
       <p><b>Multijogador:</b> um cria a sala e passa o código. Com 3 ou mais pessoas, cada um escaneia a roupa pra o jogo saber quem você acertou: roupas de cores diferentes funcionam melhor. Com 2, não precisa.</p>
       <p><b>Juntos:</b> todo mundo contra as Sombras, cada um vê as suas. Se alguém cair, mire nele e segure REVIVER.</p>
       <p><b>Replay:</b> o jogo grava a sua última eliminação; no fim dá pra salvar o vídeo e postar.</p>
+      <p><b>iPhone:</b> use o Safari, aceite "Movimento e orientação" e a câmera quando ele pedir e desligue o bloqueio de rotação. No iPhone o celular não vibra. Pra tela cheia, use Compartilhar › Adicionar à Tela de Início.</p>
+      <p><b>Android:</b> se aparecer "Este site não pode pedir permissões", feche as bolhas flutuantes de outros apps (tipo a do iFood) e toque em Tentar novamente.</p>
     </div>
     <div class="foot"><button class="btn ghost back">Voltar</button></div>
   </div>
 </section>
 
-<div id="rotate"><div class="phone"></div><b>Deite o celular</b><span>O jogo é na horizontal</span></div>
+<div id="rotate"><div class="phone"></div><b>Deite o celular</b><span>O jogo é na horizontal.</span><span class="ios">No iPhone, desligue o bloqueio de rotação na Central de Controle.</span></div>
 <div id="loading" class="off"><b id="ldT">Carregando</b><div class="lbar"><i id="ldF"></i></div><span id="ldS"></span></div>
 <div id="toast"></div>
 
-<script src="vendor/three.min.js?v=1.0.2"></script>
-<script src="js/core.js?v=1.0.2"></script>
-<script src="js/audio.js?v=1.0.2"></script>
-<script src="js/models.js?v=1.0.2"></script>
-<script src="js/ar.js?v=1.0.2"></script>
-<script src="js/player.js?v=1.0.2"></script>
-<script src="js/solo.js?v=1.0.2"></script>
-<script src="js/fx.js?v=1.0.2"></script>
-<script src="js/vision.js?v=1.0.2"></script>
-<script src="js/net.js?v=1.0.2"></script>
-<script src="js/mp.js?v=1.0.2"></script>
-<script src="js/rec.js?v=1.0.2"></script>
-<script src="js/ui.js?v=1.0.2"></script>
-<script src="js/main.js?v=1.0.2"></script>
+<script src="vendor/three.min.js?v=1.0.3"></script>
+<script src="js/core.js?v=1.0.3"></script>
+<script src="js/audio.js?v=1.0.3"></script>
+<script src="js/models.js?v=1.0.3"></script>
+<script src="js/ar.js?v=1.0.3"></script>
+<script src="js/player.js?v=1.0.3"></script>
+<script src="js/solo.js?v=1.0.3"></script>
+<script src="js/fx.js?v=1.0.3"></script>
+<script src="js/vision.js?v=1.0.3"></script>
+<script src="js/net.js?v=1.0.3"></script>
+<script src="js/mp.js?v=1.0.3"></script>
+<script src="js/rec.js?v=1.0.3"></script>
+<script src="js/ui.js?v=1.0.3"></script>
+<script src="js/main.js?v=1.0.3"></script>
 </body>
 </html>

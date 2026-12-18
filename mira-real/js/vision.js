@@ -54,6 +54,11 @@
       if (ok) { V.mode = 'worker'; V.ready = true; return true; }
     }
     ui('Carregando a IA', 'Preparando o reconhecimento…', 0.75);
+    if (await initMain(bases, model)) { V.mode = 'main'; V.ready = true; return true; }
+    return false;
+  }
+  // IA rodando na própria página (iPhone antigo, ou quando o worker não dá conta)
+  async function initMain(bases, model) {
     for (const base of bases) {
       try {
         const mp = await import(base + '/vision_bundle.mjs');
@@ -61,11 +66,23 @@
         const opts = (d) => ({ baseOptions: { modelAssetBuffer: new Uint8Array(model), delegate: d }, runningMode: 'VIDEO', numPoses: 4, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
         try { mainLm = await mp.PoseLandmarker.createFromOptions(fs, opts(MR.cfg.delegate || 'GPU')); V.delegate = MR.cfg.delegate || 'GPU'; }
         catch (e) { mainLm = await mp.PoseLandmarker.createFromOptions(fs, opts('CPU')); V.delegate = 'CPU'; }
-        V.mode = 'main'; V.ready = true;
         return true;
       } catch (e) { console.warn('mediapipe', base, e); }
     }
     return false;
+  }
+  // plano B: se o worker não consegue receber quadros ou só dá erro, a IA passa pra página
+  function fallbackToMain(reason) {
+    if (switching || !modelBuf) return;
+    switching = true;
+    console.warn('visão: indo pra página principal (' + reason + ')');
+    const old = worker; worker = null;
+    try { if (old) old.terminate(); } catch (e) { /* ok */ }
+    V.mode = 'switching';
+    initMain(basesUsed, modelBuf).then((ok) => {
+      switching = false; bmpFail = 0; errFrames = 0;
+      if (ok) V.mode = 'main'; else { V.ready = false; V.failed = true; }
+    });
   }
 
   const WORKER_SRC = [
@@ -84,18 +101,18 @@
     '      self.postMessage({ t: "ready", delegate });',
     '    } catch (err) { self.postMessage({ t: "error", msg: String((err && err.message) || err) }); }',
     '  } else if (m.t === "frame") {',
-    '    let poses = []; const t0 = performance.now();',
+    '    let poses = [], bad = false; const t0 = performance.now();',
     '    try {',
     '      const r = lm.detectForVideo(m.bmp, m.ts);',
     '      if (r && r.landmarks) poses = r.landmarks.map((p) => { const a = new Float32Array(p.length * 4); for (let i = 0; i < p.length; i++) { a[i * 4] = p[i].x; a[i * 4 + 1] = p[i].y; a[i * 4 + 2] = p[i].z; a[i * 4 + 3] = p[i].visibility == null ? 1 : p[i].visibility; } return a; });',
-    '    } catch (err) { }',
+    '    } catch (err) { bad = true; }',
     '    try { m.bmp.close(); } catch (err) { }',
-    '    self.postMessage({ t: "res", id: m.id, poses, ms: performance.now() - t0 }, poses.map((a) => a.buffer));',
+    '    self.postMessage({ t: "res", id: m.id, poses, bad, ms: performance.now() - t0 }, poses.map((a) => a.buffer));',
     '  }',
     '};',
   ].join('\n');
 
-  let modelBuf = null, basesUsed = null, slow = 0, switching = false;
+  let modelBuf = null, basesUsed = null, slow = 0, switching = false, bmpFail = 0, bmpOpts = true, errFrames = 0;
   function startWorker(bases, model, delegate) {
     return new Promise((resolve) => {
       let done = false;
@@ -108,7 +125,7 @@
         const m = e.data;
         if (m.t === 'ready') { clearTimeout(timer); V.delegate = m.delegate; finish(true); }
         else if (m.t === 'error') { clearTimeout(timer); console.warn('worker', m.msg); try { worker.terminate(); } catch (er) { /* ok */ } worker = null; finish(false); }
-        else if (m.t === 'res') onResult(m.id, m.poses, m.ms);
+        else if (m.t === 'res') onResult(m.id, m.poses, m.ms, m.bad);
       };
       worker.onerror = (e) => { clearTimeout(timer); console.warn('worker erro', e.message); try { worker.terminate(); } catch (er) { /* ok */ } worker = null; finish(false); };
       worker.postMessage({ t: 'init', bases, model, delegate }, [model]);
@@ -139,9 +156,17 @@
     pending.set(id, fr);
     if (V.mode === 'worker' && worker) {
       const w = 640, h = Math.round(640 * vh / vw);
-      createImageBitmap(video, { resizeWidth: w, resizeHeight: h, resizeQuality: 'low' })
-        .then((bmp) => worker.postMessage({ t: 'frame', id, bmp, ts: Math.round(now) }, [bmp]))
-        .catch(() => { busy = false; pending.delete(id); });
+      const grab = bmpOpts
+        ? createImageBitmap(video, { resizeWidth: w, resizeHeight: h, resizeQuality: 'low' }).catch(() => { bmpOpts = false; return createImageBitmap(video); })
+        : createImageBitmap(video);
+      grab.then((bmp) => {
+        bmpFail = 0;
+        if (!worker) { try { bmp.close(); } catch (e) { /* ok */ } busy = false; return; }
+        worker.postMessage({ t: 'frame', id, bmp, ts: Math.round(now) }, [bmp]);
+      }).catch(() => {
+        busy = false; pending.delete(id);
+        if (++bmpFail >= 3) fallbackToMain('quadro');
+      });
     } else if (mainLm) {
       const t0 = MR.now();
       let poses = [];
@@ -153,9 +178,22 @@
     } else { busy = false; }
   };
 
-  function onResult(id, poses, ms) {
+  function onResult(id, poses, ms, bad) {
     busy = false;
     V.ms = ms || 0;
+    if (V.mode === 'worker' && !switching) {
+      errFrames = bad ? errFrames + 1 : 0;
+      if (errFrames >= 5) {
+        errFrames = 0;
+        if (V.delegate === 'GPU') {
+          switching = true;
+          const old = worker; worker = null;
+          try { old.terminate(); } catch (e) { /* ok */ }
+          startWorker(basesUsed, modelBuf.slice(0), 'CPU').then((ok) => { switching = false; if (!ok) fallbackToMain('cpu'); });
+        } else fallbackToMain('erros');
+        return;
+      }
+    }
     if (V.mode === 'worker' && V.delegate === 'GPU' && !switching && !MR.cfg.delegate) {
       slow = ms > 320 ? slow + 1 : 0;
       if (slow >= 10 && modelBuf) {
@@ -163,7 +201,7 @@
         switching = true;
         const old = worker; worker = null;
         try { old.terminate(); } catch (e) { /* ok */ }
-        startWorker(basesUsed, modelBuf.slice(0), 'CPU').then((ok) => { switching = false; slow = 0; if (!ok) { V.ready = false; V.failed = true; } });
+        startWorker(basesUsed, modelBuf.slice(0), 'CPU').then((ok) => { switching = false; slow = 0; if (!ok) fallbackToMain('cpu'); });
       }
     }
     interval = MR.clamp((ms || 40) + 35, 80, 220);

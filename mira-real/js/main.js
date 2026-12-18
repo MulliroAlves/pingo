@@ -63,11 +63,20 @@
     if (sub != null) $('ldS').textContent = sub;
     $('ldF').style.width = (pct == null ? 0 : Math.round(pct * 100)) + '%';
   };
+  const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  G.ios = IOS;
+  if (IOS) document.documentElement.classList.add('ios');
   function camMsg(err) {
-    if (err === 'NotAllowedError' || err === 'SecurityError') return 'A câmera foi bloqueada. Libere a câmera nas permissões do site. Por enquanto, sala virtual.';
+    if (err === 'NotAllowedError' || err === 'SecurityError') {
+      return IOS
+        ? 'A câmera não foi liberada. No iPhone: Ajustes > Safari > Câmera > Permitir, e toque em "Ligar a câmera" na pausa. Por enquanto, sala virtual.'
+        : 'A câmera não ligou. Se o Android disse que o site não pode pedir permissões, feche as bolhas flutuantes de outros apps (tipo a do iFood) e toque em "Ligar a câmera" na pausa. Por enquanto, sala virtual.';
+    }
+    if (err === 'NotReadableError' || err === 'AbortError') return 'Outro app está usando a câmera. Feche ele e toque em "Ligar a câmera" na pausa. Por enquanto, sala virtual.';
     if (err === 'nocam') return 'Esse navegador não liberou a câmera (o site precisa abrir em https). Jogando na sala virtual.';
-    return 'Não consegui ligar a câmera. Jogando na sala virtual.';
+    return 'Não consegui ligar a câmera. Toque em "Ligar a câmera" na pausa pra tentar de novo. Por enquanto, sala virtual.';
   }
+  G.camMsg = camMsg;
   async function enterGame(facing) {
     const el = document.documentElement;
     try { if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' }); } catch (e) { /* ok */ }
@@ -104,6 +113,8 @@
   /* ---------- solo ---------- */
   G.startSolo = async (cfg) => {
     G.soloCfg = cfg;
+    askMotion();
+    MR.audio.init();
     await enterGame('environment');
     MR.player.reset({ weapon: MR.profile.weapon });
     MR.fx.reset(); MR.hud.reset(); MR.hud.show(true);
@@ -194,12 +205,23 @@
   G.pause = () => {
     if (!G.inMatch) return;
     MR.player.trig = false;
+    $('toast').classList.remove('on');
     if (G.inMatch === 'solo') G.paused = true;
     MR.ui.renderPause();
     MR.ui.show('sPause', { noHistory: true });
   };
   $('pResume').onclick = () => { MR.audio.click(); G.paused = false; MR.ui.show(null, { noHistory: true }); G.checkRotate(); };
   $('pCenter').onclick = () => { MR.ar.recenter(); MR.toast('Mira recentralizada: a direção atual virou a frente'); };
+  $('pCam').onclick = async () => {
+    MR.audio.click(); askMotion();
+    G.loading(true, 'Ligando a câmera', 'Permita o acesso à câmera quando o navegador pedir.', 0.5);
+    const ok = await MR.ar.startCamera('environment');
+    G.loading(false);
+    MR.ar.resize();
+    MR.ui.renderPause();
+    if (ok) { MR.toast('Câmera ligada'); if (G.inMatch === 'mp' && MR.vision.ready) MR.vision.start(); }
+    else MR.toast(camMsg(MR.ar.camErr), 7000);
+  };
   $('pAll').onclick = () => { MR.mp.pauseAll(); };
   $('pQuit').onclick = () => {
     MR.audio.click();

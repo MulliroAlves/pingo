@@ -205,6 +205,8 @@
     $('pVib').checked = MR.settings.vib;
     $('pAv').checked = MR.settings.avatar;
     const mp = MR.game.inMatch === 'mp';
+    $('pCam').classList.toggle('off', MR.ar.hasCam);
+    $('pCamHint').textContent = MR.ar.hasCam || !MR.ar.camErr ? '' : MR.game.camMsg(MR.ar.camErr).replace(' Por enquanto, sala virtual.', '').replace(' na pausa', '').replace(' pra tentar de novo', '');
     $('pAll').classList.toggle('off', !mp);
     $('pAll').textContent = mp && MR.mp.isPaused() ? 'Retomar pra todos' : 'Pausa geral (pra todos)';
     $('pTitle').textContent = mp ? 'Placar' : 'Pausa';

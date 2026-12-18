@@ -342,14 +342,14 @@
   M.virtualRoom = () => {
     const g = new T.Group();
     const floorTex = canvasTex(256, 256, (c, w) => {
-      c.fillStyle = '#c9c4d6'; c.fillRect(0, 0, w, w);
-      c.strokeStyle = 'rgba(70,60,110,0.35)'; c.lineWidth = 3;
+      c.fillStyle = '#8e87ab'; c.fillRect(0, 0, w, w);
+      c.strokeStyle = 'rgba(40,32,80,0.45)'; c.lineWidth = 3;
       for (let i = 0; i <= 4; i++) { c.beginPath(); c.moveTo(i * w / 4, 0); c.lineTo(i * w / 4, w); c.stroke(); c.beginPath(); c.moveTo(0, i * w / 4); c.lineTo(w, i * w / 4); c.stroke(); }
     });
     floorTex.wrapS = floorTex.wrapT = T.RepeatWrapping; floorTex.repeat.set(10, 10);
     const floor = new T.Mesh(new T.PlaneGeometry(40, 40), new T.MeshLambertMaterial({ map: floorTex }));
     floor.rotation.x = -Math.PI / 2; g.add(floor);
-    const wallMat = new T.MeshLambertMaterial({ color: 0xdcd6ec, side: T.BackSide });
+    const wallMat = new T.MeshLambertMaterial({ color: 0xa9a1c6, side: T.BackSide });
     const walls = new T.Mesh(new T.BoxGeometry(34, 6, 34), wallMat); walls.position.y = 3; g.add(walls);
     const propMat = lam(0x9a93b3), propDark = lam(0x5f5a78);
     for (let i = 0; i < 14; i++) {

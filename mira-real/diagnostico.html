@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mira Real · diagnóstico</title>
+<meta name="description" content="Confere se o celular tem o que o Mira Real precisa: 3D, câmera, giroscópio, servidor de salas e a IA que reconhece pessoas.">
+<style>
+  body { margin: 0; padding: 18px; background: #1532e0; color: #fff; font: 16px/1.45 system-ui, sans-serif; }
+  h1 { margin: 0 0 6px; font-size: 26px; }
+  p { margin: 0 0 14px; opacity: 0.9; }
+  ul { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 8px; max-width: 640px; }
+  li { background: rgba(6, 12, 64, 0.75); padding: 10px 12px; border-radius: 4px; display: grid; grid-template-columns: 28px 1fr; gap: 4px 8px; }
+  li b { font-size: 18px; } li small { grid-column: 2; opacity: 0.85; }
+  button { border: 0; background: #35e86c; color: #06280f; font-weight: 800; padding: 12px 18px; border-radius: 3px; font-size: 16px; min-height: 44px; }
+  a { color: #ffd60a; }
+</style>
+</head>
+<body>
+<h1>Diagnóstico do Mira Real</h1>
+<p>Se alguma parte do jogo não funcionar, abra esta página no mesmo celular e toque em Testar.</p>
+<ul id="list"></ul>
+<button id="go">Testar</button>
+<p style="margin-top:14px"><a href="./">Voltar pro jogo</a></p>
+<script src="vendor/peerjs.min.js?v=1.0.2"></script>
+<script>
+{
+  const list = document.getElementById('list');
+  const rows = {};
+  const add = (k, name) => { const li = document.createElement('li'); li.innerHTML = '<b>…</b><span></span><small></small>'; li.querySelector('span').textContent = name; list.appendChild(li); rows[k] = li; };
+  const set = (k, ok, msg) => { const r = rows[k]; r.querySelector('b').textContent = ok === null ? '…' : ok ? '✓' : '✗'; r.querySelector('small').textContent = msg || ''; };
+  [['gl', '3D (WebGL)'], ['cam', 'Câmera de trás'], ['gyro', 'Giroscópio'], ['net', 'Servidor de salas (multijogador)'], ['p2p', 'Conexão direta entre aparelhos'], ['ai', 'IA que reconhece pessoas (download)']].forEach(([k, n]) => add(k, n));
+  const within = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('demorou demais')), ms))]);
+  async function run() {
+    Object.keys(rows).forEach((k) => set(k, null, 'testando…'));
+    // 3D
+    try { const c = document.createElement('canvas'); const g = c.getContext('webgl2') || c.getContext('webgl'); set('gl', !!g, g ? 'ok' : 'o navegador desligou o 3D; use o Chrome atualizado'); } catch (e) { set('gl', false, String(e.message || e)); }
+    // câmera
+    try {
+      const s = await within(navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }), 15000);
+      const t = s.getVideoTracks()[0]; const st = t.getSettings ? t.getSettings() : {};
+      set('cam', true, (st.width || '?') + '×' + (st.height || '?'));
+      s.getTracks().forEach((x) => x.stop());
+    } catch (e) { set('cam', false, (e && e.name) === 'NotAllowedError' ? 'permissão negada: libere a câmera nas configurações do site' : String((e && (e.name || e.message)) || e)); }
+    // giroscópio
+    try {
+      if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') await DeviceOrientationEvent.requestPermission();
+      const got = await new Promise((res) => { const h = (e) => { if (e.alpha != null || e.beta != null) { window.removeEventListener('deviceorientation', h); res(true); } }; window.addEventListener('deviceorientation', h); setTimeout(() => res(false), 2500); });
+      set('gyro', got, got ? 'ok' : 'sem giroscópio: dá pra jogar arrastando o dedo');
+    } catch (e) { set('gyro', false, String(e.message || e)); }
+    // servidor de salas + conexão direta
+    let a = null, b = null;
+    try {
+      const ICE = [{ urls: ['stun:stun.l.google.com:19302'] }, { urls: 'stun:global.stun.twilio.com:3478' }];
+      a = new Peer({ config: { iceServers: ICE } });
+      const ida = await within(new Promise((res, rej) => { a.on('open', res); a.on('error', rej); }), 15000);
+      set('net', true, 'ok (0.peerjs.com)');
+      b = new Peer({ config: { iceServers: ICE } });
+      await within(new Promise((res, rej) => { b.on('open', res); b.on('error', rej); }), 15000);
+      const got = within(new Promise((res) => a.on('connection', (c) => c.on('data', (d) => res(d)))), 15000);
+      const c = b.connect(ida, { reliable: true });
+      c.on('open', () => c.send('oi'));
+      const d = await got;
+      set('p2p', d === 'oi', d === 'oi' ? 'ok' : 'chegou algo estranho');
+    } catch (e) {
+      if (rows.net.querySelector('b').textContent !== '✓') set('net', false, 'sem servidor de salas: ' + ((e && (e.type || e.message)) || e));
+      set('p2p', false, 'falhou: ' + ((e && (e.type || e.message)) || e));
+    }
+    try { if (a) a.destroy(); if (b) b.destroy(); } catch (e) { /* ok */ }
+    // IA (só confere se os arquivos chegam)
+    try {
+      const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
+      const r1 = await within(fetch(base + '/vision_bundle.mjs', { method: 'HEAD' }), 15000);
+      const r2 = await within(fetch('models/pose_landmarker_lite.task', { method: 'HEAD' }), 15000);
+      set('ai', r1.ok && r2.ok, r1.ok && r2.ok ? 'arquivos acessíveis' : 'bloqueado: ' + (r1.ok ? '' : 'CDN ') + (r2.ok ? '' : 'modelo'));
+    } catch (e) { set('ai', false, String(e.message || e)); }
+  }
+  document.getElementById('go').onclick = run;
+}
+</script>
+</body>
+</html>

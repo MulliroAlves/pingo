@@ -1,0 +1,16 @@
+{
+  "name": "Mira Real",
+  "short_name": "Mira Real",
+  "description": "Tiroteio em realidade aumentada no celular: solo contra as Sombras ou até 10 amigos pela câmera.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b1a8f",
+  "theme_color": "#1534ff",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

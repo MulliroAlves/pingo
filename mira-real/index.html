@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Mira Real · tiroteio em AR</title>
+<meta name="description" content="Tiroteio em realidade aumentada no navegador do celular: Sombras invadem a sua casa no modo solo, e no multijogador até 10 amigos se enfrentam pela câmera.">
+<meta name="theme-color" content="#1534ff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta property="og:title" content="Mira Real · tiroteio em AR">
+<meta property="og:description" content="Sua casa vira o mapa. Solo contra as Sombras ou até 10 amigos pela câmera do celular.">
+<meta property="og:image" content="https://mulliroalves.github.io/pingo/mira-real/og.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/bc-800-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="look"></div>
+<canvas id="fx"></canvas>
+<video id="cam" playsinline muted autoplay></video>
+
+<!-- HUD da partida -->
+<div id="hud" class="off">
+  <button id="hPause" class="hb" aria-label="Pausar"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+  <div id="hMode"></div>
+  <div id="hTop"><div id="hInfo"></div><div id="hFeed"></div></div>
+  <div id="hHp"><b id="hHpN">100</b><div class="vbar"><i id="hShF"></i><i id="hHpF"></i></div><small id="hShN"></small></div>
+  <div id="hBoss" class="off"><span>BRUTAMONTE</span><div class="bbar"><i id="hBossF"></i></div></div>
+  <div id="hBanner"><b></b><span></span></div>
+  <button id="hFireL" class="fire" aria-label="Atirar"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="7"/><path d="M24 4v10M24 34v10M4 24h10M34 24h10"/></svg></button>
+  <button id="hFireR" class="fire" aria-label="Atirar"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="7"/><path d="M24 4v10M24 34v10M4 24h10M34 24h10"/></svg></button>
+  <button id="hReload" class="hb sm" aria-label="Recarregar"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 4v4h-4"/></svg></button>
+  <button id="hAds" class="hb sm" aria-label="Mirar com zoom"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>
+  <button id="hSwap" class="hb sm" aria-label="Trocar arma"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>
+  <div id="hAmmo"><div id="hPips"></div><b id="hAmmoN">12</b><span id="hWname">VIPER</span></div>
+  <button id="hRevive" class="off">SEGURE PRA REVIVER</button>
+  <div id="hSafe" class="off"><b>DEVAGAR!</b><span>Correr com o celular na mão é perigoso. A arma volta quando você parar.</span></div>
+  <div id="hDown" class="off"><b id="hDownT">VOCÊ CAIU</b><span id="hDownS"></span></div>
+</div>
+
+<!-- Tela inicial -->
+<section id="sBoot" class="scr on">
+  <div class="boot">
+    <div class="logo"><span class="mk"></span><h1>MIRA <em>REAL</em></h1></div>
+    <p class="tag">Tiroteio em realidade aumentada. A sua casa vira o mapa.</p>
+    <button id="bStart" class="btn go big">TOCAR PRA JOGAR</button>
+    <p class="note">Melhor no celular deitado, com câmera e giroscópio. No PC, dá pra jogar com o mouse.</p>
+  </div>
+</section>
+
+<!-- Segurança -->
+<section id="sSafety" class="scr">
+  <div class="card">
+    <h2>Antes de jogar</h2>
+    <ol class="rules">
+      <li><b>Só em casa ou num lugar fechado e conhecido.</b> Nada de rua, praça, shopping ou condomínio com gente de fora.</li>
+      <li><b>Só mire em quem está jogando.</b> Apontar o celular pra desconhecido assusta e pode dar problema de verdade.</li>
+      <li><b>Ande, não corra.</b> Cuidado com escada, quina e móvel. Se você correr, o jogo trava a arma até você parar.</li>
+      <li><b>Tire do chão o que dá pra tropeçar</b> e combine com a turma: qualquer um pode apertar "pausa geral".</li>
+    </ol>
+    <button id="bSafeOk" class="btn go">ENTENDI, BORA</button>
+  </div>
+</section>
+
+<!-- Menu principal -->
+<section id="sMenu" class="scr">
+  <header class="top">
+    <div class="logo sm"><span class="mk"></span><h1>MIRA <em>REAL</em></h1></div>
+    <button id="bProfile" class="chip">
+      <span class="lvl" id="mLvl">1</span>
+      <span class="who"><b id="mName">Jogador</b><span class="xp"><i id="mXp"></i></span></span>
+      <span class="coins" id="mCoins">0</span>
+    </button>
+  </header>
+  <div class="menuGrid">
+    <div class="weaponBox">
+      <div><div class="wtag"><b id="wName">VIPER</b><span id="wKind">Pistola</span></div><span id="wLock" class="wlock"></span></div>
+      <div class="wnav"><button id="wPrev" class="round" aria-label="Arma anterior">‹</button><button id="wNext" class="round" aria-label="Próxima arma">›</button></div>
+      <div class="stats" id="wStats"></div>
+      <p class="wdesc" id="wDesc"></p>
+    </div>
+    <div class="actions">
+      <button id="bSolo" class="btn go big">SOLO <small>contra as Sombras</small></button>
+      <button id="bMulti" class="btn alt big">MULTIJOGADOR <small>até 10 na mesma casa</small></button>
+      <div class="row3">
+        <button id="bRank" class="btn ghost">Ranking</button>
+        <button id="bSet" class="btn ghost">Ajustes</button>
+        <button id="bHelp" class="btn ghost">Como jogar</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Solo -->
+<section id="sSolo" class="scr">
+  <div class="card wide">
+    <h2>Solo</h2>
+    <div class="pick" id="soloMode">
+      <button data-v="missao" class="opt on"><b>Missão</b><span>5 ondas e o chefe Brutamonte</span></button>
+      <button data-v="sobrevivencia" class="opt"><b>Sobrevivência</b><span>Ondas sem fim. Quanto você aguenta?</span></button>
+    </div>
+    <h3>Dificuldade</h3>
+    <div class="seg" id="soloDiff">
+      <button data-v="0">Recruta</button><button data-v="1" class="on">Soldado</button><button data-v="2">Elite</button>
+    </div>
+    <p class="hint">A câmera de trás mostra a sua casa e as Sombras aparecem em volta de você. Fique num lugar com espaço pra girar.</p>
+    <div class="foot"><button class="btn ghost back">Voltar</button><button id="bSoloGo" class="btn go">COMEÇAR</button></div>
+  </div>
+</section>
+
+<!-- Multijogador -->
+<section id="sMp" class="scr">
+  <div class="card wide">
+    <h2>Multijogador</h2>
+    <label class="fld">Seu nome<input id="mpName" maxlength="14" autocomplete="off" placeholder="Como te chamam"></label>
+    <h3>Sua cor</h3>
+    <div class="colors" id="mpColors"></div>
+    <div class="mpRow">
+      <button id="bHost" class="btn go">CRIAR SALA</button>
+      <div class="join"><input id="mpCode" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="CÓDIGO"><button id="bJoin" class="btn alt">ENTRAR</button></div>
+    </div>
+    <p class="hint">Cada pessoa joga no próprio celular, todo mundo no mesmo lugar. Funciona melhor com todos no mesmo Wi-Fi.</p>
+    <p class="warn" id="mpWarn"></p>
+    <div class="foot"><button class="btn ghost back">Voltar</button></div>
+  </div>
+</section>
+
+<!-- Sala -->
+<section id="sLobby" class="scr">
+  <div class="lobby">
+    <div class="lhead">
+      <div><small>SALA</small><b id="lCode">----</b></div>
+      <button id="bInvite" class="btn alt sm">Convidar</button>
+      <span id="lStatus" class="status"></span>
+    </div>
+    <div class="lbody">
+      <div class="players"><h3>Jogadores <span id="lCount">1/10</span></h3><ul id="lPlayers"></ul></div>
+      <div class="lset">
+        <h3>Modo</h3>
+        <div class="pick small" id="lMode">
+          <button data-v="duelo" class="opt on"><b>Duelo</b><span>Sem renascer. O último de pé vence</span></button>
+          <button data-v="mata" class="opt"><b>Mata-mata</b><span>Cada um por si, com renascer</span></button>
+          <button data-v="equipes" class="opt"><b>Equipes</b><span>Azul contra Laranja</span></button>
+          <button data-v="juntos" class="opt"><b>Juntos</b><span>Todos contra as Sombras</span></button>
+        </div>
+        <div class="opts" id="lOpts"></div>
+        <p class="hint" id="lHint"></p>
+      </div>
+    </div>
+    <div class="foot">
+      <button id="bLeave" class="btn ghost">Sair</button>
+      <button id="bScan" class="btn alt">Escanear roupa</button>
+      <button id="bReady" class="btn alt">Estou pronto</button>
+      <button id="bStartMp" class="btn go">COMEÇAR</button>
+    </div>
+  </div>
+</section>
+
+<!-- Scanner de roupa -->
+<section id="sScan" class="scr clear">
+  <div class="scanTop">
+    <label>Escaneando<select id="scWho"></select></label>
+    <button id="scFlip" class="btn ghost sm">Trocar câmera</button>
+  </div>
+  <div class="scanBox"><div class="frame"></div></div>
+  <div class="scanFoot">
+    <p id="scMsg">Enquadre a pessoa da cabeça aos joelhos, a uns 2 metros.</p>
+    <div class="sw"><span>Tronco</span><i id="scT"></i><span>Pernas</span><i id="scL"></i></div>
+    <div class="foot"><button id="scBack" class="btn ghost">Voltar</button><button id="scGo" class="btn go">CAPTURAR</button></div>
+  </div>
+</section>
+
+<!-- Pausa -->
+<section id="sPause" class="scr dim">
+  <div class="card">
+    <h2 id="pTitle">Pausa</h2>
+    <div id="pBoard" class="board"></div>
+    <div class="stack">
+      <button id="pResume" class="btn go">CONTINUAR</button>
+      <button id="pCenter" class="btn alt">Recentralizar a mira</button>
+      <button id="pAll" class="btn alt">Pausa geral (pra todos)</button>
+      <div class="toggles">
+        <label><input type="checkbox" id="pSfx"> Sons</label>
+        <label><input type="checkbox" id="pVib"> Vibração</label>
+        <label><input type="checkbox" id="pAv"> Meu soldado na tela</label>
+      </div>
+      <button id="pQuit" class="btn ghost">Sair da partida</button>
+    </div>
+  </div>
+</section>
+
+<!-- Fim de partida -->
+<section id="sEnd" class="scr">
+  <div class="endGrid">
+    <div class="endLeft"><h1 id="eTitle">VITÓRIA</h1><p id="eSub"></p></div>
+    <div class="endRight">
+      <div class="rewards"><div><b id="eCoins">+0</b><span>moedas</span></div><div><b id="eXp">+0</b><span>XP</span></div><div class="lvlbox"><span>Nível <b id="eLvl">1</b></span><div class="xp"><i id="eXpBar"></i></div><small id="eUnlock"></small></div></div>
+      <div class="estats" id="eStats"></div>
+      <div class="replay off" id="eReplay">
+        <video id="eVideo" playsinline muted loop></video>
+        <div class="rbtns"><a id="eSave" class="btn alt sm" download="mira-real-eliminacao.webm">Salvar vídeo</a><button id="eShare" class="btn alt sm">Compartilhar</button></div>
+      </div>
+      <div class="foot"><button id="eMenu" class="btn ghost">Menu</button><button id="eAgain" class="btn go">JOGAR DE NOVO</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- Ranking -->
+<section id="sRank" class="scr">
+  <div class="card wide tall">
+    <h2>Ranking</h2>
+    <div class="seg" id="rTabs"><button data-v="missao" class="on">Missão</button><button data-v="sobrevivencia">Sobrevivência</button><button data-v="multi">Multijogador</button></div>
+    <div id="rBody" class="rbody"></div>
+    <div class="foot"><button class="btn ghost back">Voltar</button></div>
+  </div>
+</section>
+
+<!-- Ajustes -->
+<section id="sSet" class="scr">
+  <div class="card wide tall">
+    <h2>Ajustes</h2>
+    <div class="setlist">
+      <label class="rng">Efeitos<input type="range" id="sSfx" min="0" max="1" step="0.05"></label>
+      <label class="rng">Música<input type="range" id="sMus" min="0" max="1" step="0.05"></label>
+      <label class="rng">Sensibilidade (arrastar/mouse)<input type="range" id="sSens" min="0.4" max="2" step="0.1"></label>
+      <label class="rng">Campo de visão da câmera <span id="sFovV"></span><input type="range" id="sFov" min="50" max="85" step="1"></label>
+      <label class="tg"><input type="checkbox" id="sVib"> Vibração</label>
+      <label class="tg"><input type="checkbox" id="sFilter"> Filtro lavanda na câmera</label>
+      <label class="tg"><input type="checkbox" id="sAvatar"> Meu soldado na tela (3ª pessoa)</label>
+      <label class="tg"><input type="checkbox" id="sTags"> Contorno colorido nas pessoas</label>
+      <label class="tg"><input type="checkbox" id="sRec"> Gravar o replay da eliminação</label>
+      <label class="tg"><input type="checkbox" id="sSafe"> Modo seguro (trava a arma se correr)</label>
+      <label class="tg"><input type="checkbox" id="sHq"> Gráfico mais nítido (gasta mais bateria)</label>
+      <button id="sSafety2" class="btn ghost sm">Ver as regras de segurança</button>
+      <button id="sReset" class="btn ghost sm">Apagar progresso e recordes</button>
+    </div>
+    <p class="hint">Se as Sombras parecem "escorregar" quando você gira, ajuste o campo de visão até elas ficarem paradas no lugar.</p>
+    <div class="foot"><button class="btn ghost back">Voltar</button></div>
+  </div>
+</section>
+
+<!-- Como jogar -->
+<section id="sHelp" class="scr">
+  <div class="card wide tall">
+    <h2>Como jogar</h2>
+    <div class="help">
+      <p><b>Mirar:</b> o celular é a arma. Deite o celular e aponte o corpo; a mira é o centro da tela. Sem giroscópio, arraste o dedo (ou use o mouse).</p>
+      <p><b>Atirar:</b> qualquer um dos dois botões grandes, um em cada polegar. Segure pra continuar atirando.</p>
+      <p><b>Recarregar</b> no ↻ (ou automático quando acaba). <b>◎</b> dá zoom; no Falcão vira luneta. <b>⇄</b> troca de arma.</p>
+      <p><b>Na cabeça</b> o dano dobra. Acertar uma Sombra que está mirando atrasa o tiro dela.</p>
+      <p><b>Caixas de suprimento</b> aparecem em volta, muitas vezes atrás de você: siga a seta e atire na caixa. Vermelha cura, azul dá escudo, amarela enche a munição, roxa dobra o dano.</p>
+      <p><b>Multijogador:</b> um cria a sala e passa o código. Com 3 ou mais pessoas, cada um escaneia a roupa pra o jogo saber quem você acertou: roupas de cores diferentes funcionam melhor. Com 2, não precisa.</p>
+      <p><b>Juntos:</b> todo mundo contra as Sombras, cada um vê as suas. Se alguém cair, mire nele e segure REVIVER.</p>
+      <p><b>Replay:</b> o jogo grava a sua última eliminação; no fim dá pra salvar o vídeo e postar.</p>
+    </div>
+    <div class="foot"><button class="btn ghost back">Voltar</button></div>
+  </div>
+</section>
+
+<div id="rotate"><div class="phone"></div><b>Deite o celular</b><span>O jogo é na horizontal</span></div>
+<div id="loading" class="off"><b id="ldT">Carregando</b><div class="lbar"><i id="ldF"></i></div><span id="ldS"></span></div>
+<div id="toast"></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/models.js"></script>
+<script src="js/ar.js"></script>
+<script src="js/player.js"></script>
+<script src="js/solo.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/vision.js"></script>
+<script src="js/net.js"></script>
+<script src="js/mp.js"></script>
+<script src="js/rec.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

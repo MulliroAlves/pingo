@@ -8,13 +8,25 @@
   const dir = new T.Vector3(), fwd = new T.Vector3(), right = new T.Vector3(), upv = new T.Vector3(), hitPt = new T.Vector3();
 
   /* ---------- início ---------- */
+  function fatal(msg) {
+    G.fatal = msg;
+    const n = document.querySelector('#sBoot .note');
+    if (n) { n.textContent = msg; n.style.color = '#ffd60a'; n.style.opacity = '1'; }
+  }
   function boot() {
-    MR.ar.init($('gl'), $('cam'));
-    MR.fx.init($('fx'));
-    MR.player.init();
-    MR.solo.init();
-    MR.rec.init();
-    bindHud();
+    try {
+      MR.ar.init($('gl'), $('cam'));
+      MR.fx.init($('fx'));
+      MR.player.init();
+      MR.solo.init();
+      MR.rec.init();
+      bindHud();
+    } catch (e) {
+      console.error(e);
+      fatal('Este navegador não conseguiu ligar o 3D do jogo (WebGL). Abra no Chrome atualizado do celular. Detalhe: ' + ((e && e.message) || e));
+      $('bStart').onclick = () => fatal(G.fatal);
+      return;
+    }
     requestAnimationFrame(loop);
     $('bStart').onclick = () => {
       MR.audio.init();
@@ -30,6 +42,11 @@
     window.addEventListener('resize', G.checkRotate);
     document.addEventListener('visibilitychange', () => { if (document.hidden && G.inMatch === 'solo' && !G.paused) G.pause(); });
     if (MR.cfg.debug) window.__mr = MR;
+  }
+  if (MR.cfg.debug) {
+    const show = (m) => { let d = document.getElementById('dbgErr'); if (!d) { d = document.createElement('div'); d.id = 'dbgErr'; d.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;z-index:99;background:#b00020;color:#fff;font:12px/1.3 monospace;padding:6px;max-height:30vh;overflow:auto;white-space:pre-wrap'; document.body.appendChild(d); } d.textContent = (m + '\n' + d.textContent).slice(0, 2000); };
+    window.addEventListener('error', (e) => show('Erro: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')'));
+    window.addEventListener('unhandledrejection', (e) => show('Promessa: ' + ((e.reason && e.reason.message) || e.reason)));
   }
   function askMotion() {
     // iPhone pede permissão do giroscópio num toque; no Android não precisa
